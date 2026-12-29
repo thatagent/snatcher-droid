@@ -42,6 +42,48 @@ sh ./build.sh
 Output locations:
 - APK: `build/app/outputs/flutter-apk/LoliSnatcher_[version]_[build]_[arch]_[store/github/test].apk`
 
+### Web
+
+```bash
+flutter build web --no-web-resources-cdn
+dart run tool/web_server.dart
+```
+
+Then open http://127.0.0.1:8080/. `--no-web-resources-cdn` bundles the renderer instead of loading it from Google's servers.
+
+Browsers don't let a page request data from other sites unless these allow it, and almost no booru does. That's why the app comes with its own server: besides the files in `build/web` it provides `/proxy`, which makes these requests for the app. Hosted without it, the app starts and shows a warning, but most boorus won't load.
+
+By default only this computer can connect. See `dart run tool/web_server.dart --help` for all options, i.e.:
+
+```bash
+# Allow other devices in your network, open it with the IP address of this computer
+dart run tool/web_server.dart --host 0.0.0.0
+
+# Behind a reverse proxy
+dart run tool/web_server.dart --allowed-host booru.example.com
+```
+
+> [!WARNING]
+> There is no login. Everyone who can open the page can send requests through your computer, so add authentication (i.e. in a reverse proxy) before exposing it to the internet. Browsers also limit some features, such as copying to the clipboard, to `https` and `localhost`.
+
+Settings, booru configs and the database are stored in the browser and belong to the address the app was opened with. Use `Settings > Backup and restore` to move them, backups are compatible with the Android version.
+
+Not available on web:
+- Captcha and login pages which need a webview
+- LoliSync, custom proxies and self-signed certificates
+- Choosing where files are saved: snatched files go to the browser's downloads
+- Media cache settings, the browser manages its cache itself
+- Alternative video players: only formats supported by the browser can be played
+
+To debug with hot reload, run the server for the requests only, and tell the app where it is:
+
+```bash
+dart run tool/web_server.dart --port 8081 --dir web --allowed-origin http://localhost:8080
+flutter run -d chrome --web-port 8080 --dart-define=LS_WEB_PROXY=http://localhost:8081/proxy
+```
+
+`web/sqlite3.wasm` and `web/sqflite_sw.js` have to match the `sqflite_common_ffi_web` version, after updating it run `dart run sqflite_common_ffi_web:setup --force`.
+
 ## Running in Debug Mode
 
 ```bash

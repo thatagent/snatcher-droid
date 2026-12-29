@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +12,7 @@ import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/services/image_writer.dart';
 import 'package:lolisnatcher/src/services/image_writer_isolate.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
@@ -83,6 +84,9 @@ class _SaveCachePageState extends State<SaveCachePage> {
   }
 
   Future<void> getCacheStats(String? folder) async {
+    // files are cached by the browser
+    if (kIsWeb) return;
+
     if (folder != null) {
       // delete selected folder stats + global
       cacheStats.removeWhere((e) => e['type'] == folder || e['type'] == '' || e['type'] == null);
@@ -286,206 +290,208 @@ class _SaveCachePageState extends State<SaveCachePage> {
                 ),
                 title: context.loc.settings.cache.favouriteItemsOnSnatching,
               ),
-              SettingsToggle(
-                value: (!Platform.isAndroid || extPathOverride.isNotEmpty) && jsonWrite,
-                onChanged: (newValue) {
-                  setState(() {
-                    jsonWrite = newValue;
-                  });
-                },
-                enabled: !Platform.isAndroid || extPathOverride.isNotEmpty,
-                title: context.loc.settings.cache.writeImageDataOnSave,
-                subtitle: (!Platform.isAndroid || extPathOverride.isNotEmpty)
-                    ? null
-                    : Text(context.loc.settings.cache.requiresCustomStorageDirectory),
-              ),
-              SettingsButton(
-                name: context.loc.settings.cache.setStorageDirectory,
-                subtitle: extPathOverride.isEmpty
-                    ? null
-                    : Text(context.loc.settings.cache.currentPath(path: extPathOverride)),
-                icon: const Icon(Icons.folder_outlined),
-                action: () async {
-                  //String url = await ServiceHandler.setExtDir();
-
-                  if (Platform.isAndroid) {
-                    final String newPath = await ServiceHandler.setExtDir();
-                    extPathOverride = newPath;
-                    setState(() {});
-                    // TODO Store uri in settings and make another button so can set seetings dir and pictures dir
-                  } else {
-                    // TODO need to update dir picker to work on desktop
-                    // String? value;
-                    // if(settingsHandler.appMode.value.isDesktop) {
-                    //   value = await showDialog(
-                    //     context: context,
-                    //     builder: (BuildContext context) {
-                    //       return Dialog(
-                    //         child: SizedBox(
-                    //           width: 500,
-                    //           child: DirPicker(path),
-                    //         ),
-                    //       );
-                    //     },
-                    //   );
-                    // } else {
-                    // TODO remove this Get
-                    //   value = await Get.to(() => DirPicker(path))!;
-                    // }
-                    // setPath(value ?? "");
-
-                    FlashElements.showSnackbar(
-                      context: context,
-                      title: Text(
-                        context.loc.settings.cache.errorExclamation,
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                      content: Text(
-                        context.loc.settings.cache.notAvailableForPlatform,
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      leadingIcon: Icons.error_outline,
-                      leadingIconColor: Colors.red,
-                      sideColor: Colors.red,
-                    );
-                  }
-                },
-              ),
-              if (extPathOverride.isNotEmpty)
-                SettingsButton(
-                  name: context.loc.settings.cache.resetStorageDirectory,
-                  icon: const Icon(Icons.refresh),
-                  action: () {
+              if (!kIsWeb) ...[
+                SettingsToggle(
+                  value: (!Platform.isAndroid || extPathOverride.isNotEmpty) && jsonWrite,
+                  onChanged: (newValue) {
                     setState(() {
-                      extPathOverride = '';
+                      jsonWrite = newValue;
                     });
                   },
+                  enabled: !Platform.isAndroid || extPathOverride.isNotEmpty,
+                  title: context.loc.settings.cache.writeImageDataOnSave,
+                  subtitle: (!Platform.isAndroid || extPathOverride.isNotEmpty)
+                      ? null
+                      : Text(context.loc.settings.cache.requiresCustomStorageDirectory),
                 ),
-              const SettingsButton(name: '', enabled: false),
-              SettingsToggle(
-                value: thumbnailCache,
-                onChanged: (newValue) {
-                  setState(() {
-                    thumbnailCache = newValue;
-                  });
-                },
-                title: context.loc.settings.cache.cachePreviews,
-              ),
-              SettingsToggle(
-                value: mediaCache,
-                onChanged: (newValue) {
-                  setState(() {
-                    mediaCache = newValue;
-                  });
-                },
-                title: context.loc.settings.cache.cacheMedia,
-              ),
-              SettingsOptionsList<VideoCacheMode>(
-                value: videoCacheMode,
-                items: VideoCacheMode.values,
-                onChanged: (VideoCacheMode? newValue) {
-                  setState(() {
-                    videoCacheMode = newValue ?? VideoCacheMode.defaultValue;
-                  });
-                },
-                title: context.loc.settings.cache.videoCacheMode,
-                itemTitleBuilder: (e) => e?.locName ?? '',
-                trailingIcon: IconButton(
-                  icon: const Icon(Icons.help_outline),
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        return SettingsDialog(
-                          title: Text(context.loc.settings.cache.videoCacheModesTitle),
-                          contentItems: [
-                            Text(context.loc.settings.cache.videoCacheModeStream),
-                            Text(context.loc.settings.cache.videoCacheModeCache),
-                            Text(context.loc.settings.cache.videoCacheModeStreamCache),
-                            const Text(''),
-                            Text(context.loc.settings.cache.videoCacheNoteEnable),
-                            const Text(''),
-                            if (PlatformExt.isDesktop) Text(context.loc.settings.cache.videoCacheWarningDesktop),
-                          ],
-                        );
-                      },
-                    );
+                SettingsButton(
+                  name: context.loc.settings.cache.setStorageDirectory,
+                  subtitle: extPathOverride.isEmpty
+                      ? null
+                      : Text(context.loc.settings.cache.currentPath(path: extPathOverride)),
+                  icon: const Icon(Icons.folder_outlined),
+                  action: () async {
+                    //String url = await ServiceHandler.setExtDir();
+
+                    if (Platform.isAndroid) {
+                      final String newPath = await ServiceHandler.setExtDir();
+                      extPathOverride = newPath;
+                      setState(() {});
+                      // TODO Store uri in settings and make another button so can set seetings dir and pictures dir
+                    } else {
+                      // TODO need to update dir picker to work on desktop
+                      // String? value;
+                      // if(settingsHandler.appMode.value.isDesktop) {
+                      //   value = await showDialog(
+                      //     context: context,
+                      //     builder: (BuildContext context) {
+                      //       return Dialog(
+                      //         child: SizedBox(
+                      //           width: 500,
+                      //           child: DirPicker(path),
+                      //         ),
+                      //       );
+                      //     },
+                      //   );
+                      // } else {
+                      // TODO remove this Get
+                      //   value = await Get.to(() => DirPicker(path))!;
+                      // }
+                      // setPath(value ?? "");
+
+                      FlashElements.showSnackbar(
+                        context: context,
+                        title: Text(
+                          context.loc.settings.cache.errorExclamation,
+                          style: const TextStyle(fontSize: 20),
+                        ),
+                        content: Text(
+                          context.loc.settings.cache.notAvailableForPlatform,
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        leadingIcon: Icons.error_outline,
+                        leadingIconColor: Colors.red,
+                        sideColor: Colors.red,
+                      );
+                    }
                   },
                 ),
-              ),
-              SettingsDropdown<Duration>(
-                value: cacheDuration,
-                items: settingsHandler.map['cacheDuration']!['options'],
-                onChanged: (Duration? newValue) {
-                  setState(() {
-                    cacheDuration = newValue ?? settingsHandler.map['cacheDuration']!['default'];
-                  });
-                },
-                title: context.loc.settings.cache.deleteCacheAfter,
-                itemTitleBuilder: (Duration? d) {
-                  switch (d) {
-                    case null:
-                      return '';
-                    case Duration.zero:
-                      return context.loc.settings.cache.neverDeleteDuration;
-                    default:
-                      return d.format();
-                  }
-                },
-              ),
-              SettingsTextInput(
-                controller: cacheSizeController,
-                title: context.loc.settings.cache.cacheSizeLimit,
-                hintText: context.loc.settings.cache.maximumTotalCacheSize,
-                inputType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                resetText: () => settingsHandler.map['cacheSize']!['default']!.toString(),
-                numberButtons: true,
-                numberStep: 1,
-                numberMin: 0,
-                numberMax: double.infinity,
-              ),
-              const SettingsButton(name: '', enabled: false),
-              SettingsButton(name: context.loc.settings.cache.cacheStats),
-              ...cacheTypes.map(buildCacheButton),
-              SettingsButton(
-                name: context.loc.settings.cache.clearAllCache,
-                icon: Icon(
-                  Icons.delete_forever,
-                  color: Theme.of(context).colorScheme.error,
+                if (extPathOverride.isNotEmpty)
+                  SettingsButton(
+                    name: context.loc.settings.cache.resetStorageDirectory,
+                    icon: const Icon(Icons.refresh),
+                    action: () {
+                      setState(() {
+                        extPathOverride = '';
+                      });
+                    },
+                  ),
+                const SettingsButton(name: '', enabled: false),
+                SettingsToggle(
+                  value: thumbnailCache,
+                  onChanged: (newValue) {
+                    setState(() {
+                      thumbnailCache = newValue;
+                    });
+                  },
+                  title: context.loc.settings.cache.cachePreviews,
                 ),
-                action: () async {
-                  FlashElements.showSnackbar(
-                    context: context,
-                    position: FlashPosition.top,
-                    title: Text(
-                      context.loc.settings.cache.cacheCleared,
-                      style: const TextStyle(fontSize: 20),
-                    ),
-                    content: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.loc.settings.cache.clearedCacheCompletely,
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                        Text(
-                          context.loc.settings.cache.appRestartRequired,
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                      ],
-                    ),
-                    leadingIcon: Icons.delete_forever,
-                    leadingIconColor: Colors.red,
-                    leadingIconSize: 40,
-                    sideColor: Colors.yellow,
-                  );
-                  await imageWriter.deleteCacheFolder('');
-                  // await serviceHandler.emptyCache();
-                  await getCacheStats(null);
-                },
-                drawBottomBorder: false,
-              ),
+                SettingsToggle(
+                  value: mediaCache,
+                  onChanged: (newValue) {
+                    setState(() {
+                      mediaCache = newValue;
+                    });
+                  },
+                  title: context.loc.settings.cache.cacheMedia,
+                ),
+                SettingsOptionsList<VideoCacheMode>(
+                  value: videoCacheMode,
+                  items: VideoCacheMode.values,
+                  onChanged: (VideoCacheMode? newValue) {
+                    setState(() {
+                      videoCacheMode = newValue ?? VideoCacheMode.defaultValue;
+                    });
+                  },
+                  title: context.loc.settings.cache.videoCacheMode,
+                  itemTitleBuilder: (e) => e?.locName ?? '',
+                  trailingIcon: IconButton(
+                    icon: const Icon(Icons.help_outline),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (context) {
+                          return SettingsDialog(
+                            title: Text(context.loc.settings.cache.videoCacheModesTitle),
+                            contentItems: [
+                              Text(context.loc.settings.cache.videoCacheModeStream),
+                              Text(context.loc.settings.cache.videoCacheModeCache),
+                              Text(context.loc.settings.cache.videoCacheModeStreamCache),
+                              const Text(''),
+                              Text(context.loc.settings.cache.videoCacheNoteEnable),
+                              const Text(''),
+                              if (PlatformExt.isDesktop) Text(context.loc.settings.cache.videoCacheWarningDesktop),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+                SettingsDropdown<Duration>(
+                  value: cacheDuration,
+                  items: settingsHandler.map['cacheDuration']!['options'],
+                  onChanged: (Duration? newValue) {
+                    setState(() {
+                      cacheDuration = newValue ?? settingsHandler.map['cacheDuration']!['default'];
+                    });
+                  },
+                  title: context.loc.settings.cache.deleteCacheAfter,
+                  itemTitleBuilder: (Duration? d) {
+                    switch (d) {
+                      case null:
+                        return '';
+                      case Duration.zero:
+                        return context.loc.settings.cache.neverDeleteDuration;
+                      default:
+                        return d.format();
+                    }
+                  },
+                ),
+                SettingsTextInput(
+                  controller: cacheSizeController,
+                  title: context.loc.settings.cache.cacheSizeLimit,
+                  hintText: context.loc.settings.cache.maximumTotalCacheSize,
+                  inputType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                  resetText: () => settingsHandler.map['cacheSize']!['default']!.toString(),
+                  numberButtons: true,
+                  numberStep: 1,
+                  numberMin: 0,
+                  numberMax: double.infinity,
+                ),
+                const SettingsButton(name: '', enabled: false),
+                SettingsButton(name: context.loc.settings.cache.cacheStats),
+                ...cacheTypes.map(buildCacheButton),
+                SettingsButton(
+                  name: context.loc.settings.cache.clearAllCache,
+                  icon: Icon(
+                    Icons.delete_forever,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  action: () async {
+                    FlashElements.showSnackbar(
+                      context: context,
+                      position: FlashPosition.top,
+                      title: Text(
+                        context.loc.settings.cache.cacheCleared,
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      content: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.loc.settings.cache.clearedCacheCompletely,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                          Text(
+                            context.loc.settings.cache.appRestartRequired,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ],
+                      ),
+                      leadingIcon: Icons.delete_forever,
+                      leadingIconColor: Colors.red,
+                      leadingIconSize: 40,
+                      sideColor: Colors.yellow,
+                    );
+                    await imageWriter.deleteCacheFolder('');
+                    // await serviceHandler.emptyCache();
+                    await getCacheStats(null);
+                  },
+                  drawBottomBorder: false,
+                ),
+              ],
               const SettingsButton(name: '', enabled: false),
             ],
           ),

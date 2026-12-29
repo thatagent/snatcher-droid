@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' hide Platform;
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,8 +22,10 @@ import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/handlers/viewer_handler.dart';
 import 'package:lolisnatcher/src/services/dio_downloader.dart';
 import 'package:lolisnatcher/src/services/local_network_permission.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/media_loading.dart';
 import 'package:lolisnatcher/src/widgets/common/preserve_media_animations.dart';
@@ -109,8 +112,8 @@ class VideoViewerState extends State<VideoViewer> {
 
     unawaited(getSize(loadGeneration: loadGeneration));
 
-    if (!settingsHandler.mediaCache) {
-      // Media caching disabled - don't cache videos
+    if (kIsWeb || !settingsHandler.mediaCache) {
+      // Media caching disabled (or left to the browser) - don't cache videos
       unawaited(initPlayer(loadGeneration: loadGeneration));
       return;
     }
@@ -660,14 +663,16 @@ class VideoViewerState extends State<VideoViewer> {
         return;
       }
       if (!_isCurrentLoad(loadGeneration)) return;
+      final headers = await Tools.getFileCustomHeaders(
+        widget.booru,
+        item: widget.booruItem,
+        checkForReferer: true,
+      );
       videoController.value = VideoPlayerController.networkUrl(
-        Uri.parse(widget.booruItem.fileURL),
+        // <video> can't send headers, so they become a part of the url
+        Uri.parse(kIsWeb ? WebSupport.mediaUrl(widget.booruItem.fileURL, headers) : widget.booruItem.fileURL),
         videoPlayerOptions: Platform.isAndroid ? VideoPlayerOptions(mixWithOthers: true) : null,
-        httpHeaders: await Tools.getFileCustomHeaders(
-          widget.booru,
-          item: widget.booruItem,
-          checkForReferer: true,
-        ),
+        httpHeaders: kIsWeb ? const {} : headers,
       );
     }
     if (!_isCurrentLoad(loadGeneration)) return;
@@ -734,7 +739,8 @@ class VideoViewerState extends State<VideoViewer> {
               8,
               12,
               16,
-              32,
+              // the limit of browsers is 16
+              if (!kIsWeb) 32,
             ],
       materialProgressColors: ChewieProgressColors(
         playedColor: accentColor,
@@ -1068,7 +1074,9 @@ class VideoViewerState extends State<VideoViewer> {
                   return MediaLoading(
                     item: widget.booruItem,
                     hasProgress:
-                        settingsHandler.mediaCache && (forceCache.value || !settingsHandler.videoCacheMode.isStream),
+                        !kIsWeb &&
+                        settingsHandler.mediaCache &&
+                        (forceCache.value || !settingsHandler.videoCacheMode.isStream),
                     isFromCache: isFromCache.value,
                     isDone: isVideoInited,
                     isTooBig: blockPreloadState.isTooBig,

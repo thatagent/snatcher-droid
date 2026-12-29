@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' hide Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +49,7 @@ import 'package:lolisnatcher/src/utils/content_policy.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
 import 'package:lolisnatcher/src/utils/http_overrides.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
@@ -1418,11 +1419,12 @@ class SettingsHandler {
         prefBooru = validatedValue;
         break;
       case 'extPathOverride':
-        extPathOverride = validatedValue;
+        // directories chosen on another device (i.e. from a restored backup) don't exist in a browser
+        extPathOverride = kIsWeb ? '' : validatedValue;
         SAFFileCache.instance.invalidate();
         break;
       case 'backupPath':
-        backupPath = validatedValue;
+        backupPath = kIsWeb ? '' : validatedValue;
         break;
       case 'lastSyncIp':
         lastSyncIp = validatedValue;
@@ -2064,7 +2066,8 @@ class SettingsHandler {
   }
 
   Future<void> checkUpdate({bool withMessage = false}) async {
-    if (Tools.isTestMode) {
+    // the web build is updated by whoever hosts it
+    if (Tools.isTestMode || kIsWeb) {
       return;
     }
 

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -9,6 +9,7 @@ import 'package:lolisnatcher/src/boorus/shimmie_handler.dart';
 import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/data/tag.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/webview/webview_page.dart';
 
@@ -81,7 +82,6 @@ class R34HentaiHandler extends ShimmieHandler {
 
   @override
   Future<bool> signIn() async {
-    final CookieManager cookieManager = CookieManager.instance(webViewEnvironment: webViewEnvironment);
     List<String>? setCookies;
     try {
       final res = await DioNetwork.post(
@@ -102,7 +102,11 @@ class R34HentaiHandler extends ShimmieHandler {
         setCookies = e.response?.headers['set-cookie'];
       }
     }
+    // already saved by DioNetwork.cookieInterceptor
+    if (kIsWeb) return setCookies != null;
+
     if (setCookies != null) {
+      final CookieManager cookieManager = CookieManager.instance(webViewEnvironment: webViewEnvironment);
       for (final cookie in setCookies) {
         final name = cookie.split(';')[0].split('=')[0];
         final value = cookie.split(';')[0].split('=')[1];
@@ -130,14 +134,19 @@ class R34HentaiHandler extends ShimmieHandler {
 
   @override
   Future<bool> isSignedIn() async {
-    final CookieManager cookieManager = CookieManager.instance(webViewEnvironment: webViewEnvironment);
-    final cookies = await cookieManager.getCookies(url: WebUri(booru.baseURL!));
-    if (Platform.isWindows) {
-      cookies.addAll(globalWindowsCookies[WebUri(booru.baseURL!).host] ?? []);
+    final Set<String> cookieNames;
+    if (kIsWeb) {
+      cookieNames = Tools.webCookieJar.namesFor(Uri.parse(booru.baseURL!));
+    } else {
+      final CookieManager cookieManager = CookieManager.instance(webViewEnvironment: webViewEnvironment);
+      final cookies = await cookieManager.getCookies(url: WebUri(booru.baseURL!));
+      if (Platform.isWindows) {
+        cookies.addAll(globalWindowsCookies[WebUri(booru.baseURL!).host] ?? []);
+      }
+      cookieNames = cookies.map((e) => e.name).toSet();
     }
-    final bool hasCookies = cookies.any((e) => e.name == 'shm_user') && cookies.any((e) => e.name == 'shm_session');
 
-    if (!hasCookies) {
+    if (!cookieNames.containsAll(['shm_user', 'shm_session'])) {
       return false;
     } else {
       final handler = _R34HentaiHandlerDummy(booru, limit);
@@ -172,6 +181,11 @@ class R34HentaiHandler extends ShimmieHandler {
           success = false;
         }
       }
+    }
+
+    if (kIsWeb) {
+      Tools.webCookieJar.clear(Uri.parse(booru.baseURL!));
+      return success;
     }
 
     final CookieManager cookieManager = CookieManager.instance(webViewEnvironment: webViewEnvironment);

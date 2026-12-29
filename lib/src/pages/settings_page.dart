@@ -123,47 +123,50 @@ class SettingsPage extends StatelessWidget {
                 ),
                 page: () => const PerformancePage(),
               ),
-              SettingsButton(
-                name: context.loc.settings.sync.title,
-                icon: const Icon(Icons.sync),
-                action: settingsHandler.dbEnabled
-                    ? null
-                    : () {
-                        FlashElements.showSnackbar(
-                          context: context,
-                          title: Text(
-                            context.loc.errorExclamation,
-                            style: const TextStyle(fontSize: 20),
-                          ),
-                          content: Text(
-                            context.loc.settings.sync.dbError,
-                          ),
-                          leadingIcon: Icons.error_outline,
-                          leadingIconColor: Colors.red,
-                          sideColor: Colors.red,
-                        );
-                      },
-                page: settingsHandler.dbEnabled ? () => const LoliSyncPage() : null,
-              ),
+              // browsers can't accept connections from other devices
+              if (!kIsWeb)
+                SettingsButton(
+                  name: context.loc.settings.sync.title,
+                  icon: const Icon(Icons.sync),
+                  action: settingsHandler.dbEnabled
+                      ? null
+                      : () {
+                          FlashElements.showSnackbar(
+                            context: context,
+                            title: Text(
+                              context.loc.errorExclamation,
+                              style: const TextStyle(fontSize: 20),
+                            ),
+                            content: Text(
+                              context.loc.settings.sync.dbError,
+                            ),
+                            leadingIcon: Icons.error_outline,
+                            leadingIconColor: Colors.red,
+                            sideColor: Colors.red,
+                          );
+                        },
+                  page: settingsHandler.dbEnabled ? () => const LoliSyncPage() : null,
+                ),
               const DiscordButton(),
               SettingsButton(
                 name: context.loc.settings.about.title,
                 icon: const Icon(Icons.info_outline),
                 page: () => const AboutPage(),
               ),
-              SettingsButton(
-                name: context.loc.settings.checkForUpdates.title,
-                icon: const Icon(Icons.update),
-                action: () {
-                  settingsHandler.checkUpdate(withMessage: true);
-                },
-              ),
+              if (!kIsWeb)
+                SettingsButton(
+                  name: context.loc.settings.checkForUpdates.title,
+                  icon: const Icon(Icons.update),
+                  action: () {
+                    settingsHandler.checkUpdate(withMessage: true);
+                  },
+                ),
               if (Logger.viewController != null)
                 SettingsButton(
                   name: context.loc.settings.logs.title,
                   icon: const Icon(Icons.print),
                   trailingIcon: const Icon(Icons.folder_outlined),
-                  page: () => const LogFilesPage(),
+                  page: () => kIsWeb ? LoggerViewPage(talker: Logger.talker) : const LogFilesPage(),
                   onLongPress: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(

@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' hide Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
 
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/services/saf_file_cache.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 //The ServiceHandler class calls kotlin functions in MainActivity.kt
 class ServiceHandler {
@@ -37,6 +41,12 @@ class ServiceHandler {
   }
 
   static Future<void> restartApp({String? alias}) async {
+    if (kIsWeb) {
+      await WebSupport.flushFiles();
+      WebSupport.reload();
+      return;
+    }
+
     try {
       final result = await platform.invokeMethod('restartApp', {'alias': alias});
       log('restartApp diagnostics: ${_encodeLogPayload(result)}');
@@ -326,9 +336,13 @@ class ServiceHandler {
     return result;
   }
 
+  static const String webConfigDir = '/LoliSnatcher/config/';
+
   static Future<String> getConfigDir() async {
     String result = '';
-    if (Platform.isAndroid) {
+    if (kIsWeb) {
+      result = webConfigDir;
+    } else if (Platform.isAndroid) {
       result = '${await getExtDir()}/LoliSnatcher/config/'; // await platform.invokeMethod("getDocumentsPath"); ?
     } else if (Platform.isLinux) {
       result = '${await getExtDir()}/.loliSnatcher/config/';
@@ -365,7 +379,9 @@ class ServiceHandler {
   static Future<String> getPicturesDir() async {
     String result = '';
     try {
-      if (Platform.isAndroid) {
+      if (kIsWeb) {
+        result = '/LoliSnatcher/Pictures/';
+      } else if (Platform.isAndroid) {
         result = "${await platform.invokeMethod("getPicturesPath")}/LoliSnatcher/"; // "${await getExtDir()}/Pictures/LoliSnatcher/";
       } else if (Platform.isLinux) {
         result = '${await getExtDir()}/Pictures/LoliSnatcher/';
@@ -383,7 +399,9 @@ class ServiceHandler {
   static Future<String> getCacheDir() async {
     String result = '';
     try {
-      if (Platform.isAndroid) {
+      if (kIsWeb) {
+        result = '/LoliSnatcher/cache/';
+      } else if (Platform.isAndroid) {
         result = await platform.invokeMethod('getCachePath') + '/';
       } else if (Platform.isLinux) {
         result = '${await getExtDir()}/.loliSnatcher/cache/';
@@ -462,7 +480,10 @@ class ServiceHandler {
   }
 
   static Future<void> deleteDB(SettingsHandler settingsHandler) async {
-    if (Platform.isAndroid) {
+    if (kIsWeb) {
+      await settingsHandler.dbHandler.closeDb();
+      await databaseFactory.deleteDatabase('${settingsHandler.path}store.db');
+    } else if (Platform.isAndroid) {
       final File dbFile = File('${settingsHandler.path}store.db');
       log(settingsHandler.path);
       await dbFile.delete();

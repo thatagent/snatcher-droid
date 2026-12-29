@@ -2,11 +2,14 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:dio/dio.dart';
 
 import 'package:lolisnatcher/src/handlers/service_handler.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/services/local_network_permission.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 
@@ -30,6 +33,8 @@ class DioNetwork {
     //     ),
     //   );
     // }
+
+    if (kIsWeb) dio.httpClientAdapter = WebSupport.createHttpClientAdapter();
 
     dio.options.baseUrl = baseUrl ?? '';
     // dio.options.connectTimeout = Duration(seconds: 10);

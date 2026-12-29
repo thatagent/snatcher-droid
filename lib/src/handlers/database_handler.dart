@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:lolisnatcher/src/utils/extensions.dart';
 
 import 'package:sqflite/sqflite.dart';
 
@@ -13,6 +11,7 @@ import 'package:lolisnatcher/src/data/history_item.dart';
 import 'package:lolisnatcher/src/data/pinned_tag.dart';
 import 'package:lolisnatcher/src/data/tag.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 
 ///////////////////////////////////////////////////////////////
@@ -39,7 +38,7 @@ class DBHandler {
     String path, {
     ValueChanged<String>? onStatusUpdate,
   }) async {
-    if (PlatformExt.isMobile) {
+    if (Platform.isAndroid || Platform.isIOS) {
       db = await openDatabase(
         '${path}store.db',
         version: 1,
@@ -58,7 +57,7 @@ class DBHandler {
           }
         },
       );
-    } else if (Platform.isWindows || Platform.isLinux) {
+    } else if (kIsWeb || Platform.isWindows || Platform.isLinux) {
       db = await databaseFactory.openDatabase('${path}store.db');
     }
     await updateTable();

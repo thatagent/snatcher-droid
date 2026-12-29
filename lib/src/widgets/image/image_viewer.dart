@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'package:dio/dio.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:photo_view/photo_view.dart';
@@ -291,7 +292,9 @@ class ImageViewerState extends State<ImageViewer> {
       (imageInfo, syncCall) async {
         if (!_isCurrentLoad(loadGeneration)) return;
 
-        if (imageInfo.image.height >= settingsHandler.preloadHeight) {
+        if (kIsWeb && imageInfo.image.height > WebSupport.maxTextureSize) {
+          await _prepareTilesInBrowser(loadGeneration: loadGeneration);
+        } else if (imageInfo.image.height >= settingsHandler.preloadHeight) {
           await checkAndPrepareTiles(loadGeneration: loadGeneration);
         } else {
           isTilingProcessing.value = false;
@@ -434,7 +437,7 @@ class ImageViewerState extends State<ImageViewer> {
     // scale image only if it's not an animation, scaling is allowed, not on desktop and item is not marked as noScale
     if (!widget.booruItem.mediaType.value.isAnimation &&
         !settingsHandler.disableImageScaling &&
-        !PlatformExt.isDesktop &&
+        (kIsWeb || !PlatformExt.isDesktop) &&
         !widget.booruItem.isNoScale.value &&
         (widthLimit ?? 0) > 0) {
       // resizeimage if resolution is too high (in attempt to fix crashes if multiple very HQ images are loaded), only check by width, otherwise looooooong/thin images could look bad
@@ -743,24 +746,7 @@ class ImageViewerState extends State<ImageViewer> {
             );
 
         if (_isCurrentLoad(loadGeneration)) {
-          // Adaptive tile width: cap total GPU texture memory at kMaxTileMemoryBudget
-          // Each tile decoded as: tileWidth × kMaxTextureHeight × 4 bytes (RGBA)
-          final int adaptiveWidth = kMaxTileMemoryBudget ~/ (kMaxTextureHeight * 4 * slices.length);
-          final int tileWidth = adaptiveWidth.clamp(256, widthLimit ?? 4096);
-
-          tiledProviders = slices.map((s) {
-            return ResizeImage(
-                  MemoryImage(s),
-                  width: tileWidth,
-                  policy: ResizeImagePolicy.fit,
-                  allowUpscaling: false,
-                )
-                as ImageProvider;
-          }).toList();
-          final double maxWidth = min(size.width, tileWidth.toDouble());
-          tiledSize = Size(maxWidth, maxWidth / size.aspectRatio);
-          isTiled = true;
-          isTilingProcessing.value = false;
+          _setTiles(slices, size);
         }
       } else {
         if (!_isCurrentLoad(loadGeneration)) {
@@ -782,6 +768,77 @@ class ImageViewerState extends State<ImageViewer> {
         s: s,
       );
       isTilingProcessing.value = false;
+    }
+  }
+
+  void _setTiles(List<Uint8List> slices, Size size) {
+    // Adaptive tile width: cap total GPU texture memory at kMaxTileMemoryBudget
+    // Each tile decoded as: tileWidth × kMaxTextureHeight × 4 bytes (RGBA)
+    final int adaptiveWidth = kMaxTileMemoryBudget ~/ (kMaxTextureHeight * 4 * slices.length);
+    final int tileWidth = adaptiveWidth.clamp(256, widthLimit ?? 4096);
+
+    tiledProviders = slices.map((s) {
+      return ResizeImage(
+            MemoryImage(s),
+            width: tileWidth,
+            policy: ResizeImagePolicy.fit,
+            allowUpscaling: false,
+          )
+          as ImageProvider;
+    }).toList();
+    final double maxWidth = min(size.width, tileWidth.toDouble());
+    tiledSize = Size(maxWidth, maxWidth / size.aspectRatio);
+    isTiled = true;
+    isTilingProcessing.value = false;
+  }
+
+  /// Browsers draw images which don't fit in a texture as black, and there is no
+  /// cached file to use in [checkAndPrepareTiles].
+  Future<void> _prepareTilesInBrowser({
+    required int loadGeneration,
+  }) async {
+    if (isTiled || isTilingProcessing.value == true) return;
+
+    isTilingProcessing.value = true;
+    try {
+      await mainProvider.value?.evict();
+
+      // usually comes from the browser's cache
+      final bytes = await NetworkImageLoader.downloadAndCache(
+        url: useFullImage ? widget.booruItem.fileURL : widget.booruItem.sampleURL,
+        cacheFolder: imageFolder,
+        fileNameExtras: widget.booruItem.fileNameExtras,
+        withCache: false,
+        headers: await Tools.getFileCustomHeaders(
+          widget.booru,
+          item: widget.booruItem,
+          checkForReferer: true,
+        ),
+        sendTimeout: null,
+        receiveTimeout: null,
+        cancelToken: cancelToken,
+        withCaptchaCheck: false,
+        chunkEvents: null,
+        onCacheDetected: null,
+      );
+      if (!_isCurrentLoad(loadGeneration)) return;
+
+      final (slices, size) = await WebSupport.sliceImage(bytes, kMaxTextureHeight);
+      if (_isCurrentLoad(loadGeneration)) {
+        _setTiles(slices, size);
+      }
+    } catch (e, s) {
+      Logger.Inst().log(
+        e,
+        'ImageViewer',
+        '_prepareTilesInBrowser',
+        LogTypes.exception,
+        s: s,
+      );
+    } finally {
+      if (_isCurrentLoad(loadGeneration)) {
+        isTilingProcessing.value = false;
+      }
     }
   }
 

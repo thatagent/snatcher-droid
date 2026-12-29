@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:lolisnatcher/src/handlers/search_handler.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/widgets/common/inner_drawer.dart';
 import 'package:lolisnatcher/src/widgets/drawers/downloads/downloads_drawer.dart';
 import 'package:lolisnatcher/src/widgets/drawers/main_drawer.dart';
@@ -50,8 +50,8 @@ class _MobileHomeState extends State<MobileHome> {
 
     final result = await _onBackPressed();
     if (result) {
-      if (Platform.isAndroid) {
-        // will close the app completely
+      if (kIsWeb || Platform.isAndroid) {
+        // will close the app completely (or leave the page)
         await SystemNavigator.pop();
       } else {
         Navigator.of(context).pop();

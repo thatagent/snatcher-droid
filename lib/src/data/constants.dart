@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:lolisnatcher/src/data/update_info.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 class Constants {
   static const int defaultItemLimit = 20;

@@ -18,6 +18,10 @@ class MascotImage extends StatelessWidget {
         image: settingsHandler.drawerMascotPathOverride.isEmpty
             ? const AssetImage('assets/images/drawer_icon.png')
             : FileImage(File(settingsHandler.drawerMascotPathOverride)) as ImageProvider,
+        errorBuilder: (_, _, _) => Image.asset(
+          'assets/images/drawer_icon.png',
+          fit: BoxFit.contain,
+        ),
       ),
     );
   }

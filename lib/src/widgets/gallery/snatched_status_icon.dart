@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:lolisnatcher/src/data/booru.dart';
@@ -41,7 +42,10 @@ class _SnatchedStatusIconState extends State<SnatchedStatusIcon> {
     });
 
     final String extPath = SettingsHandler.instance.extPathOverride;
-    if (extPath.isNotEmpty) {
+    if (kIsWeb) {
+      // pages can't look into the downloads folder
+      fileExists = widget.item.isSnatched.value == true;
+    } else if (extPath.isNotEmpty) {
       fileExists = await SAFFileCache.instance.existsFile(
         extPath,
         ImageWriter().getFilename(widget.item, widget.booru),

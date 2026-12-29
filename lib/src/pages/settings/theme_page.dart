@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' hide Platform;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/widgets/common/cancel_button.dart';
 import 'package:lolisnatcher/src/widgets/common/ok_button.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -122,6 +124,17 @@ class _ThemePageState extends State<ThemePage> {
       },
       duration: const Duration(milliseconds: 500),
     );
+  }
+
+  Future<void> _pickMascotInBrowser() async {
+    final file = await WebSupport.pickFile(accept: 'image/*');
+    if (file == null) return;
+
+    final (name, bytes) = file;
+    mascotPathOverride = await ImageWriter().writeMascotBytes(bytes, name.split('.').last);
+    // the previous one could have the same name
+    await FileImage(File(mascotPathOverride)).evict();
+    await updateTheme();
   }
 
   TextStyle? _getFontStyle(String font) {
@@ -504,6 +517,11 @@ class _ThemePageState extends State<ThemePage> {
                     : Text('${context.loc.settings.theme.currentMascotPath}: $mascotPathOverride'),
                 icon: const Icon(Icons.image_search_outlined),
                 action: () async {
+                  if (kIsWeb) {
+                    await _pickMascotInBrowser();
+                    return;
+                  }
+
                   mascotPathOverride = await ServiceHandler.getImageSAFUri();
                   needToWriteMascot = true;
                   setState(() {});

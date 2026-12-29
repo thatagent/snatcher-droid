@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
+import 'dart:io' hide Platform;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:lolisnatcher/src/boorus/booru_type.dart';
@@ -13,8 +13,11 @@ import 'package:lolisnatcher/src/handlers/service_handler.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/handlers/tag_handler.dart';
 import 'package:lolisnatcher/src/services/database_backup_service.dart';
+import 'package:lolisnatcher/src/services/web/web_database_backup.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/content_policy.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/widgets/common/cancel_button.dart';
 import 'package:lolisnatcher/src/widgets/common/confirm_button.dart';
 import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
@@ -198,6 +201,91 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     }
   }
 
+  Future<void> backupDatabaseInBrowser() async {
+    if (inProgress) return;
+    final database = settingsHandler.dbHandler.db;
+    if (database == null) {
+      showSnackbar(context.loc.settings.backupAndRestore.databaseFileNotFound, isError: true);
+      return;
+    }
+    setState(() => inProgress = true);
+    try {
+      await writeBackup('store.db', await const WebDatabaseBackup().export(database));
+      showSnackbar(context.loc.settings.backupAndRestore.databaseBackedUp, isError: false);
+    } catch (e, s) {
+      showSnackbar(context.loc.settings.backupAndRestore.backupDatabaseError, isError: true);
+      Logger.Inst().log(e.toString(), 'BackupRestorePage', 'backupDatabaseInBrowser', LogTypes.exception, s: s);
+    } finally {
+      inProgress = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> restoreDatabaseInBrowser() async {
+    if (inProgress || !await confirmRestore(context.loc.settings.backupAndRestore.restoreDatabase)) return;
+    final bytes = await readBackup('store.db');
+    if (bytes == null || !mounted || inProgress) return;
+    setState(() => inProgress = true);
+    final previousCanBackup = searchHandler.canBackup.value;
+    try {
+      await const WebDatabaseBackup().import(
+        bytes,
+        '${await ServiceHandler.getConfigDir()}store.db',
+        close: () async {
+          searchHandler.canBackup.value = false;
+          await settingsHandler.dbHandler.closeDb();
+        },
+      );
+      showSnackbar(context.loc.settings.backupAndRestore.databaseRestored, isError: false);
+      await Future.delayed(const Duration(seconds: 3));
+      await ServiceHandler.restartApp();
+    } catch (e, s) {
+      showSnackbar(context.loc.settings.backupAndRestore.restoreDatabaseError, isError: true);
+      Logger.Inst().log(e.toString(), 'BackupRestorePage', 'restoreDatabaseInBrowser', LogTypes.exception, s: s);
+      if (settingsHandler.dbEnabled && settingsHandler.dbHandler.db == null) {
+        await settingsHandler.loadDatabase((_) {});
+      }
+      searchHandler.canBackup.value = previousCanBackup;
+    } finally {
+      inProgress = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<bool> backupExists(String name) async {
+    // browsers rename downloads instead of overwriting files
+    return !kIsWeb && await ServiceHandler.existsFileFromSAFDirectory(backupPath, name);
+  }
+
+  Future<void> writeBackup(String name, Uint8List bytes, {String mediaType = 'text'}) async {
+    if (kIsWeb) {
+      WebSupport.saveFile(bytes, name);
+      return;
+    }
+
+    final int extIndex = name.lastIndexOf('.');
+    await ServiceHandler.writeImage(
+      bytes,
+      name.substring(0, extIndex),
+      mediaType,
+      name.substring(extIndex + 1),
+      backupPath,
+    );
+  }
+
+  Future<Uint8List?> readBackup(String name) async {
+    if (kIsWeb) {
+      return (await WebSupport.pickFile(accept: name.substring(name.lastIndexOf('.'))))?.$2;
+    }
+
+    return ServiceHandler.getFileFromSAFDirectory(backupPath, name);
+  }
+
+  void showBackupNotFound(String text) {
+    // on web this means that the file picker was closed
+    if (!kIsWeb) showSnackbar(text, isError: true);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -313,7 +401,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!Platform.isAndroid) {
+    if (!kIsWeb && !Platform.isAndroid) {
       return Scaffold(
         resizeToAvoidBottomInset: false,
         appBar: SettingsAppBar(title: context.loc.settings.backupAndRestore.title),
@@ -342,37 +430,39 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
             children: [
               ListView(
                 children: [
-                  // Backup Directory
-                  SettingsButton(
-                    name: context.loc.settings.backupAndRestore.selectBackupDir,
-                    icon: const Icon(Icons.folder),
-                    action: () async {
-                      final String path = await ServiceHandler.getSAFDirectoryAccess();
-                      if (path.isNotEmpty) {
-                        setState(() {
-                          backupPath = path;
-                          settingsHandler.backupPath = path;
-                          settingsHandler.saveSettings(restate: false);
-                        });
-                      } else {
-                        showSnackbar(
-                          context.loc.settings.backupAndRestore.failedToGetBackupPath,
-                          isError: true,
-                        );
-                      }
-                    },
-                    drawTopBorder: true,
-                  ),
-                  //
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                    width: double.infinity,
-                    child: Text(
-                      backupPath.isNotEmpty
-                          ? context.loc.settings.backupAndRestore.backupPathMsg(backupPath: backupPath)
-                          : context.loc.settings.backupAndRestore.noBackupDirSelected,
+                  // Backup Directory (browsers have a file picker and a downloads folder instead)
+                  if (!kIsWeb)
+                    SettingsButton(
+                      name: context.loc.settings.backupAndRestore.selectBackupDir,
+                      icon: const Icon(Icons.folder),
+                      action: () async {
+                        final String path = await ServiceHandler.getSAFDirectoryAccess();
+                        if (path.isNotEmpty) {
+                          setState(() {
+                            backupPath = path;
+                            settingsHandler.backupPath = path;
+                            settingsHandler.saveSettings(restate: false);
+                          });
+                        } else {
+                          showSnackbar(
+                            context.loc.settings.backupAndRestore.failedToGetBackupPath,
+                            isError: true,
+                          );
+                        }
+                      },
+                      drawTopBorder: true,
                     ),
-                  ),
+                  //
+                  if (!kIsWeb)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                      width: double.infinity,
+                      child: Text(
+                        backupPath.isNotEmpty
+                            ? context.loc.settings.backupAndRestore.backupPathMsg(backupPath: backupPath)
+                            : context.loc.settings.backupAndRestore.noBackupDirSelected,
+                      ),
+                    ),
                   //
                   if (backupPath.isNotEmpty)
                     SettingsButton(
@@ -388,7 +478,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       drawTopBorder: true,
                     ),
                   //
-                  if (backupPath.isNotEmpty) ...[
+                  if (kIsWeb || backupPath.isNotEmpty) ...[
                     // Backup
                     const SettingsButton(name: '', enabled: false),
                     SettingsButton(
@@ -399,7 +489,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                         setState(() {});
                         try {
                           final File file = File('${await ServiceHandler.getConfigDir()}settings.json');
-                          if (await ServiceHandler.existsFileFromSAFDirectory(backupPath, 'settings.json')) {
+                          if (await backupExists('settings.json')) {
                             final bool res = await detectedDuplicateFile('settings.json');
                             if (!res) {
                               showSnackbar(
@@ -412,13 +502,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                             }
                           }
 
-                          await ServiceHandler.writeImage(
-                            await file.readAsBytes(),
-                            'settings',
-                            'text/json',
-                            'json',
-                            backupPath,
-                          );
+                          await writeBackup('settings.json', await file.readAsBytes(), mediaType: 'text/json');
                           showSnackbar(
                             context.loc.settings.backupAndRestore.settingsBackedUp,
                             isError: false,
@@ -451,7 +535,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                           final List<Booru> booruList = settingsHandler.booruList
                               .where((e) => BooruType.saveable.contains(e.type))
                               .toList();
-                          if (await ServiceHandler.existsFileFromSAFDirectory(backupPath, 'boorus.json')) {
+                          if (await backupExists('boorus.json')) {
                             final bool res = await detectedDuplicateFile('boorus.json');
                             if (!res) {
                               showSnackbar(
@@ -464,13 +548,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                             }
                           }
 
-                          await ServiceHandler.writeImage(
-                            utf8.encode(json.encode(booruList)),
-                            'boorus',
-                            'text',
-                            'json',
-                            backupPath,
-                          );
+                          await writeBackup('boorus.json', utf8.encode(json.encode(booruList)));
                           showSnackbar(
                             context.loc.settings.backupAndRestore.boorusBackedUp,
                             isError: false,
@@ -495,7 +573,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     SettingsButton(
                       name: context.loc.settings.backupAndRestore.backupDatabase,
                       icon: const Icon(Icons.list_alt),
-                      action: backupDatabase,
+                      action: kIsWeb ? backupDatabaseInBrowser : backupDatabase,
                     ),
                     if (settingsHandler.isDebug.value)
                       SettingsButton(
@@ -505,7 +583,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                           inProgress = true;
                           setState(() {});
                           try {
-                            if (await ServiceHandler.existsFileFromSAFDirectory(backupPath, 'tags.json')) {
+                            if (await backupExists('tags.json')) {
                               final bool res = await detectedDuplicateFile('tags.json');
                               if (!res) {
                                 showSnackbar(
@@ -518,13 +596,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                               }
                             }
 
-                            await ServiceHandler.writeImage(
-                              utf8.encode(json.encode(tagHandler.toList())),
-                              'tags',
-                              'text',
-                              'json',
-                              backupPath,
-                            );
+                            await writeBackup('tags.json', utf8.encode(json.encode(tagHandler.toList())));
                             showSnackbar(
                               context.loc.settings.backupAndRestore.tagsBackedUp,
                               isError: false,
@@ -549,11 +621,12 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
                     // Restore
                     const SettingsButton(name: '', enabled: false),
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                      width: double.infinity,
-                      child: Text(context.loc.settings.backupAndRestore.restoreInfoMsg),
-                    ),
+                    if (!kIsWeb)
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                        width: double.infinity,
+                        child: Text(context.loc.settings.backupAndRestore.restoreInfoMsg),
+                      ),
                     SettingsButton(
                       name: context.loc.settings.backupAndRestore.restoreSettings,
                       icon: const Icon(Icons.settings_backup_restore),
@@ -566,10 +639,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                         inProgress = true;
                         setState(() {});
                         try {
-                          final Uint8List? settingsFileBytes = await ServiceHandler.getFileFromSAFDirectory(
-                            backupPath,
-                            'settings.json',
-                          );
+                          final Uint8List? settingsFileBytes = await readBackup('settings.json');
                           if (settingsFileBytes != null) {
                             final File newFile = File('${await ServiceHandler.getConfigDir()}settings.json');
                             if (!(await newFile.exists())) {
@@ -585,10 +655,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                               isError: false,
                             );
                           } else {
-                            showSnackbar(
-                              context.loc.settings.backupAndRestore.backupFileNotFound,
-                              isError: true,
-                            );
+                            showBackupNotFound(context.loc.settings.backupAndRestore.backupFileNotFound);
                           }
                         } catch (e, s) {
                           showSnackbar(
@@ -620,10 +687,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                         inProgress = true;
                         setState(() {});
                         try {
-                          final Uint8List? booruFileBytes = await ServiceHandler.getFileFromSAFDirectory(
-                            backupPath,
-                            'boorus.json',
-                          );
+                          final Uint8List? booruFileBytes = await readBackup('boorus.json');
                           String boorusJSONString = '';
                           if (booruFileBytes != null) {
                             boorusJSONString = String.fromCharCodes(booruFileBytes);
@@ -671,10 +735,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                               );
                             }
                           } else {
-                            showSnackbar(
-                              context.loc.settings.backupAndRestore.backupFileNotFound,
-                              isError: true,
-                            );
+                            showBackupNotFound(context.loc.settings.backupAndRestore.backupFileNotFound);
                           }
                         } catch (e, s) {
                           showSnackbar(
@@ -698,7 +759,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       icon: const Icon(Icons.list_alt),
                       trailingIcon: const Icon(Icons.looks_3),
                       subtitle: Text('store.db (${context.loc.settings.backupAndRestore.restoreDatabaseInfo})'),
-                      action: restoreDatabase,
+                      action: kIsWeb ? restoreDatabaseInBrowser : restoreDatabase,
                     ),
                     if (settingsHandler.isDebug.value)
                       SettingsButton(
@@ -712,10 +773,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                           inProgress = true;
                           setState(() {});
                           try {
-                            final Uint8List? tagFileBytes = await ServiceHandler.getFileFromSAFDirectory(
-                              backupPath,
-                              'tags.json',
-                            );
+                            final Uint8List? tagFileBytes = await readBackup('tags.json');
                             String tagJSONString = '';
                             if (tagFileBytes != null) {
                               tagJSONString = String.fromCharCodes(tagFileBytes);
@@ -742,10 +800,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                                 );
                               }
                             } else {
-                              showSnackbar(
-                                context.loc.settings.backupAndRestore.tagsFileNotFound,
-                                isError: true,
-                              );
+                              showBackupNotFound(context.loc.settings.backupAndRestore.tagsFileNotFound);
                             }
                           } catch (e, s) {
                             showSnackbar(

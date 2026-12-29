@@ -41,11 +41,12 @@ class DioDownloader {
   final String fileNameExtras;
 
   Isolate? isolate;
-  ReceivePort receivePort = ReceivePort();
+  ReceivePort? receivePort;
   Dio? currentClient;
 
   void dispose() {
-    receivePort.close();
+    receivePort?.close();
+    receivePort = null;
     isolate?.kill(priority: Isolate.immediate);
     isolate = null;
     currentClient?.close(force: true);
@@ -58,8 +59,9 @@ class DioDownloader {
   }
 
   Future<void> start(Uint8List? bytes, void Function(dynamic) func, void Function(dynamic) callback) async {
-    isolate = await Isolate.spawn(func, receivePort.sendPort);
-    receivePort.listen(
+    final ReceivePort port = receivePort = ReceivePort();
+    isolate = await Isolate.spawn(func, port.sendPort);
+    port.listen(
       (dynamic data) async {
         if (data is SendPort) {
           data.send({

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:intl/intl.dart';
 import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -491,7 +492,7 @@ class _CommentEntry extends StatelessWidget {
                   maxHeight: MediaQuery.sizeOf(context).height * 0.6,
                 ),
                 child: Image.network(
-                  avatarUrl,
+                  WebSupport.mediaUrl(avatarUrl),
                   scale: 0.5,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
@@ -574,7 +575,7 @@ class _CommentEntry extends StatelessWidget {
                             borderRadius: BorderRadius.circular(comment.avatarUrl != null ? 10 : 20),
                             child: comment.avatarUrl != null
                                 ? Image.network(
-                                    comment.avatarUrl!,
+                                    WebSupport.mediaUrl(comment.avatarUrl!),
                                     fit: BoxFit.cover,
                                     filterQuality: FilterQuality.medium,
                                     errorBuilder: (context, url, error) {

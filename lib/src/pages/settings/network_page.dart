@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -10,6 +9,7 @@ import 'package:lolisnatcher/src/data/settings/proxy_type.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/utils/http_overrides.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
@@ -79,56 +79,58 @@ class _NetworkPageState extends State<NetworkPage> {
         body: Center(
           child: ListView(
             children: [
-              SettingsToggle(
-                value: allowSelfSignedCerts,
-                onChanged: (newValue) {
-                  setState(() {
-                    allowSelfSignedCerts = newValue;
-                  });
-                },
-                title: context.loc.settings.network.enableSelfSignedSSLCertificates,
-              ),
-              const SettingsButton(name: '', enabled: false),
-              SettingsDropdown<ProxyType>(
-                value: proxyType,
-                items: ProxyType.values,
-                onChanged: (ProxyType? newValue) {
-                  setState(() {
-                    proxyType = newValue ?? ProxyType.defaultValue;
-                  });
-                },
-                title: context.loc.settings.network.proxy,
-                subtitle: Text(context.loc.settings.network.proxySubtitle),
-                itemTitleBuilder: (e) => e?.locName ?? '',
-              ),
-              if (!proxyType.isDirect && !proxyType.isSystem) ...[
-                SettingsTextInput(
-                  controller: proxyAddressController,
-                  title: context.loc.address,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  resetText: () => '',
-                  pasteable: true,
-                  enableIMEPersonalizedLearning: !settingsHandler.incognitoKeyboard,
+              if (!kIsWeb) ...[
+                SettingsToggle(
+                  value: allowSelfSignedCerts,
+                  onChanged: (newValue) {
+                    setState(() {
+                      allowSelfSignedCerts = newValue;
+                    });
+                  },
+                  title: context.loc.settings.network.enableSelfSignedSSLCertificates,
                 ),
-                SettingsTextInput(
-                  controller: proxyUsernameController,
-                  title: context.loc.username,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  resetText: () => '',
-                  pasteable: true,
-                  enableIMEPersonalizedLearning: !settingsHandler.incognitoKeyboard,
+                const SettingsButton(name: '', enabled: false),
+                SettingsDropdown<ProxyType>(
+                  value: proxyType,
+                  items: ProxyType.values,
+                  onChanged: (ProxyType? newValue) {
+                    setState(() {
+                      proxyType = newValue ?? ProxyType.defaultValue;
+                    });
+                  },
+                  title: context.loc.settings.network.proxy,
+                  subtitle: Text(context.loc.settings.network.proxySubtitle),
+                  itemTitleBuilder: (e) => e?.locName ?? '',
                 ),
-                SettingsTextInput(
-                  controller: proxyPasswordController,
-                  title: context.loc.password,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  resetText: () => '',
-                  pasteable: true,
-                  obscureable: true,
-                  enableIMEPersonalizedLearning: !settingsHandler.incognitoKeyboard,
-                ),
+                if (!proxyType.isDirect && !proxyType.isSystem) ...[
+                  SettingsTextInput(
+                    controller: proxyAddressController,
+                    title: context.loc.address,
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    resetText: () => '',
+                    pasteable: true,
+                    enableIMEPersonalizedLearning: !settingsHandler.incognitoKeyboard,
+                  ),
+                  SettingsTextInput(
+                    controller: proxyUsernameController,
+                    title: context.loc.username,
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    resetText: () => '',
+                    pasteable: true,
+                    enableIMEPersonalizedLearning: !settingsHandler.incognitoKeyboard,
+                  ),
+                  SettingsTextInput(
+                    controller: proxyPasswordController,
+                    title: context.loc.password,
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    resetText: () => '',
+                    pasteable: true,
+                    obscureable: true,
+                    enableIMEPersonalizedLearning: !settingsHandler.incognitoKeyboard,
+                  ),
+                ],
+                const SettingsButton(name: '', enabled: false),
               ],
-              const SettingsButton(name: '', enabled: false),
               SettingsTextInput(
                 controller: userAgentController,
                 title: context.loc.settings.network.customUserAgent,
@@ -165,53 +167,94 @@ class _NetworkPageState extends State<NetworkPage> {
                     setState(() {});
                   },
                 ),
-              const SettingsButton(name: '', enabled: false),
-              SettingsButton(
-                name: context.loc.settings.network.cookieCleaner,
-                icon: const Icon(Icons.cookie_rounded),
-              ),
-              SettingsBooruDropdown(
-                value: selectedBooru,
-                nullable: true,
-                onChanged: (newValue) async {
-                  selectedBooru = newValue;
-                  if (newValue != null) {
-                    selectedBooruCookies = await CookieManager.instance(
-                      webViewEnvironment: webViewEnvironment,
-                    ).getCookies(url: WebUri(selectedBooru!.baseURL!));
-                    if (Platform.isWindows) {
-                      selectedBooruCookies.addAll(globalWindowsCookies[selectedBooru!.baseURL!] ?? []);
-                    }
-                  } else {
-                    selectedBooruCookies = [];
-                  }
-                  setState(() {});
-                },
-                title: context.loc.booru,
-                subtitle: Text(context.loc.settings.network.selectBooruToClearCookies),
-              ),
-              if (selectedBooruCookies.isNotEmpty) ...[
+              if (!kIsWeb) ...[
+                const SettingsButton(name: '', enabled: false),
                 SettingsButton(
-                  name: context.loc.settings.network.cookiesFor(booruName: selectedBooru?.name ?? ''),
-                  enabled: false,
+                  name: context.loc.settings.network.cookieCleaner,
+                  icon: const Icon(Icons.cookie_rounded),
                 ),
-                for (final Cookie cookie in selectedBooruCookies) ...[
+                SettingsBooruDropdown(
+                  value: selectedBooru,
+                  nullable: true,
+                  onChanged: (newValue) async {
+                    selectedBooru = newValue;
+                    if (newValue != null) {
+                      selectedBooruCookies = await CookieManager.instance(
+                        webViewEnvironment: webViewEnvironment,
+                      ).getCookies(url: WebUri(selectedBooru!.baseURL!));
+                      if (Platform.isWindows) {
+                        selectedBooruCookies.addAll(globalWindowsCookies[selectedBooru!.baseURL!] ?? []);
+                      }
+                    } else {
+                      selectedBooruCookies = [];
+                    }
+                    setState(() {});
+                  },
+                  title: context.loc.booru,
+                  subtitle: Text(context.loc.settings.network.selectBooruToClearCookies),
+                ),
+                if (selectedBooruCookies.isNotEmpty) ...[
                   SettingsButton(
-                    name:
-                        '${cookie.name} = ${cookie.value}${cookie.expiresDate != null ? '\nExpires: ${DateTime.fromMillisecondsSinceEpoch(cookie.expiresDate!)}' : ''}',
-                    action: () async {
-                      final bool res = await CookieManager.instance(webViewEnvironment: webViewEnvironment)
-                          .deleteCookie(
-                            url: WebUri(selectedBooru!.baseURL!),
-                            name: cookie.name,
+                    name: context.loc.settings.network.cookiesFor(booruName: selectedBooru?.name ?? ''),
+                    enabled: false,
+                  ),
+                  for (final Cookie cookie in selectedBooruCookies) ...[
+                    SettingsButton(
+                      name:
+                          '${cookie.name} = ${cookie.value}${cookie.expiresDate != null ? '\nExpires: ${DateTime.fromMillisecondsSinceEpoch(cookie.expiresDate!)}' : ''}',
+                      action: () async {
+                        final bool res = await CookieManager.instance(webViewEnvironment: webViewEnvironment)
+                            .deleteCookie(
+                              url: WebUri(selectedBooru!.baseURL!),
+                              name: cookie.name,
+                            );
+                        globalWindowsCookies[selectedBooru!.baseURL!]?.remove(cookie);
+
+                        if (!res) {
+                          Logger.Inst().log(
+                            'Failed to delete cookie',
+                            'NetworkPage',
+                            'deleteCookie',
+                            LogTypes.exception,
+                            s: StackTrace.current,
                           );
-                      globalWindowsCookies[selectedBooru!.baseURL!]?.remove(cookie);
+                          FlashElements.showSnackbar(
+                            context: context,
+                            title: Text(context.loc.error),
+                          );
+                          return;
+                        }
+
+                        selectedBooruCookies.removeAt(selectedBooruCookies.indexOf(cookie));
+                        setState(() {});
+                        FlashElements.showSnackbar(
+                          context: context,
+                          title: Text(context.loc.settings.network.cookieDeleted(cookieName: cookie.name)),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+                SettingsButton(
+                  name: selectedBooru != null
+                      ? context.loc.settings.network.clearCookiesFor(booruName: selectedBooru!.name!)
+                      : context.loc.settings.network.clearCookies,
+                  icon: const Icon(
+                    Icons.delete_forever,
+                    color: Colors.red,
+                  ),
+                  action: () async {
+                    if (selectedBooru != null) {
+                      final bool res = await CookieManager.instance(
+                        webViewEnvironment: webViewEnvironment,
+                      ).deleteCookies(url: WebUri(selectedBooru!.baseURL!));
+                      globalWindowsCookies[selectedBooru!.baseURL!]?.clear();
 
                       if (!res) {
                         Logger.Inst().log(
-                          'Failed to delete cookie',
+                          'Failed to delete cookies',
                           'NetworkPage',
-                          'deleteCookie',
+                          'deleteCookies',
                           LogTypes.exception,
                           s: StackTrace.current,
                         );
@@ -222,66 +265,27 @@ class _NetworkPageState extends State<NetworkPage> {
                         return;
                       }
 
-                      selectedBooruCookies.removeAt(selectedBooruCookies.indexOf(cookie));
-                      setState(() {});
                       FlashElements.showSnackbar(
                         context: context,
-                        title: Text(context.loc.settings.network.cookieDeleted(cookieName: cookie.name)),
+                        title: Text(
+                          context.loc.settings.network.cookiesForBooruDeleted(booruName: selectedBooru?.name ?? ''),
+                        ),
                       );
-                    },
-                  ),
-                ],
-              ],
-              SettingsButton(
-                name: selectedBooru != null
-                    ? context.loc.settings.network.clearCookiesFor(booruName: selectedBooru!.name!)
-                    : context.loc.settings.network.clearCookies,
-                icon: const Icon(
-                  Icons.delete_forever,
-                  color: Colors.red,
-                ),
-                action: () async {
-                  if (selectedBooru != null) {
-                    final bool res = await CookieManager.instance(
-                      webViewEnvironment: webViewEnvironment,
-                    ).deleteCookies(url: WebUri(selectedBooru!.baseURL!));
-                    globalWindowsCookies[selectedBooru!.baseURL!]?.clear();
-
-                    if (!res) {
-                      Logger.Inst().log(
-                        'Failed to delete cookies',
-                        'NetworkPage',
-                        'deleteCookies',
-                        LogTypes.exception,
-                        s: StackTrace.current,
-                      );
+                    } else {
+                      await CookieManager.instance(webViewEnvironment: webViewEnvironment).deleteAllCookies();
+                      globalWindowsCookies.clear();
                       FlashElements.showSnackbar(
                         context: context,
-                        title: Text(context.loc.error),
+                        title: Text(context.loc.settings.network.allCookiesDeleted),
                       );
-                      return;
                     }
 
-                    FlashElements.showSnackbar(
-                      context: context,
-                      title: Text(
-                        context.loc.settings.network.cookiesForBooruDeleted(booruName: selectedBooru?.name ?? ''),
-                      ),
-                    );
-                  } else {
-                    await CookieManager.instance(webViewEnvironment: webViewEnvironment).deleteAllCookies();
-                    globalWindowsCookies.clear();
-                    FlashElements.showSnackbar(
-                      context: context,
-                      title: Text(context.loc.settings.network.allCookiesDeleted),
-                    );
-                  }
-
-                  selectedBooru = null;
-                  selectedBooruCookies.clear();
-                  setState(() {});
-                },
-              ),
+                    selectedBooru = null;
+                    selectedBooruCookies.clear();
+                    setState(() {});
+                  },
+                ),
+              ],
             ],
           ),
         ),

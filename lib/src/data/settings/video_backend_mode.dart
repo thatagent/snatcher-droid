@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:lolisnatcher/gen/strings.g.dart';
 import 'package:lolisnatcher/src/data/settings/settings_enum.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
@@ -14,6 +16,9 @@ enum VideoBackendMode with SettingsEnum<VideoBackendMode> {
   }
 
   static VideoBackendMode fromString(String name) {
+    // settings restored from another platform's backup can have any value
+    if (kIsWeb) return VideoBackendMode.normal;
+
     switch (name) {
       case 'Normal':
       case 'normal':
@@ -28,7 +33,7 @@ enum VideoBackendMode with SettingsEnum<VideoBackendMode> {
   }
 
   static VideoBackendMode get defaultValue {
-    if (PlatformExt.isDesktop) {
+    if (!kIsWeb && PlatformExt.isDesktop) {
       return VideoBackendMode.mpv;
     }
 
@@ -36,6 +41,9 @@ enum VideoBackendMode with SettingsEnum<VideoBackendMode> {
   }
 
   static List<VideoBackendMode> get allowedValues {
+    // other players are native libraries
+    if (kIsWeb) return [VideoBackendMode.normal];
+
     if (PlatformExt.isDesktop) {
       return [
         VideoBackendMode.mpv,

@@ -1,12 +1,13 @@
-import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
 import 'package:duration/duration.dart';
 import 'package:duration/locale.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 extension BuildContextExtras on BuildContext {
   MediaQueryData get mediaQuery => MediaQuery.of(this);
@@ -209,9 +210,15 @@ extension DurationExts on Duration {
 }
 
 extension PlatformExt on Platform {
-  static bool isMobile = Platform.isAndroid || Platform.isIOS;
+  // In a browser these describe the device it runs on, to pick a fitting layout.
+  // Native-only code has to check Platform or kIsWeb as well.
+  static bool isMobile = kIsWeb
+      ? defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS
+      : Platform.isAndroid || Platform.isIOS;
 
-  static bool isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isFuchsia;
+  static bool isDesktop = kIsWeb
+      ? !isMobile
+      : Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isFuchsia;
 
   static bool hasWebviewSupport = Platform.isAndroid || Platform.isIOS || Platform.isWindows || Platform.isMacOS;
 }

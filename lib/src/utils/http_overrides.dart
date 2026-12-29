@@ -1,5 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' hide Platform;
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_socks_proxy/socks_proxy.dart';
 import 'package:http_proxy/http_proxy.dart';
@@ -7,11 +9,15 @@ import 'package:http_proxy/http_proxy.dart';
 import 'package:lolisnatcher/src/data/settings/proxy_type.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 String systemProxyAddress = '';
 bool addedRootCert = false;
 
 Future<void> initProxy() async {
+  // Browsers don't let pages choose a proxy.
+  if (kIsWeb) return;
+
   final settingsHandler = SettingsHandler.instance;
   final proxyType = settingsHandler.proxyType;
 

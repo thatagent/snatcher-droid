@@ -190,20 +190,21 @@ class _DebugPageState extends State<DebugPage> {
                 trailingIcon: const Icon(Icons.print),
               ),
 
-              if (ContentPolicy.canOpenWebview)
+              if (!kIsWeb && ContentPolicy.canOpenWebview)
                 SettingsButton(
                   name: context.loc.settings.debug.webview,
                   icon: const Icon(Icons.public),
                   page: () => const InAppWebviewView(initialUrl: 'gelbooru.com'),
                 ),
-              SettingsButton(
-                name: context.loc.settings.debug.deleteAllCookies,
-                icon: const Icon(Icons.cookie_outlined),
-                action: () async {
-                  await CookieManager.instance(webViewEnvironment: webViewEnvironment).deleteAllCookies();
-                  globalWindowsCookies.clear();
-                },
-              ),
+              if (!kIsWeb)
+                SettingsButton(
+                  name: context.loc.settings.debug.deleteAllCookies,
+                  icon: const Icon(Icons.cookie_outlined),
+                  action: () async {
+                    await CookieManager.instance(webViewEnvironment: webViewEnvironment).deleteAllCookies();
+                    globalWindowsCookies.clear();
+                  },
+                ),
 
               if (kDebugMode)
                 SettingsButton(

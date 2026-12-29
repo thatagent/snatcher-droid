@@ -99,7 +99,9 @@
         "loadingDatabase": "Loading database…",
         "loadingBoorus": "Loading boorus…",
         "loadingTags": "Loading tags…",
-        "restoringTabs": "Restoring tabs…"
+        "restoringTabs": "Restoring tabs…",
+        "webGatewayMissing": "Limited web version",
+        "webGatewayMissingMsg": "Most boorus only allow requests from their own pages, so they won't load here. Host the app with its web server (tool/web_server.dart) to use all of them"
     },
     "permissions": {
         "localNetworkRequired": "Local network access is required to open this address. Allow Nearby devices permission, then retry.",

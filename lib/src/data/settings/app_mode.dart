@@ -1,5 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
+import 'package:flutter/foundation.dart';
+
 import 'package:lolisnatcher/src/data/settings/settings_enum.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
@@ -38,6 +40,9 @@ enum AppMode with SettingsEnum<AppMode> {
   }
 
   static AppMode get defaultValue {
+    // SettingsHandler.loadFromJSON forces mobile mode, start with it to not switch layouts after a reload
+    if (kIsWeb) return AppMode.Mobile;
+
     return PlatformExt.isDesktop ? AppMode.Desktop : AppMode.Mobile;
   }
 

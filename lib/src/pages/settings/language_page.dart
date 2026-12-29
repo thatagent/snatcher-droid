@@ -8,6 +8,7 @@ import 'package:lolisnatcher/src/data/constants.dart';
 import 'package:lolisnatcher/src/handlers/search_handler.dart';
 
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
@@ -491,20 +492,22 @@ class _POEditorProgressWidgetState extends State<POEditorProgressWidget> {
         child: Column(
           mainAxisSize: .min,
           children: [
-            const Stack(
+            Stack(
               children: [
                 Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                   child: Row(
                     mainAxisAlignment: .center,
                     children: [
                       Image(
-                        image: NetworkImage('https://poeditor.com/public/images/favicons/mstile-144x144.png'),
+                        image: NetworkImage(
+                          WebSupport.mediaUrl('https://poeditor.com/public/images/favicons/mstile-144x144.png'),
+                        ),
                         width: 60,
                         height: 60,
                       ),
-                      SizedBox(width: 8),
-                      Text(
+                      const SizedBox(width: 8),
+                      const Text(
                         'POEditor',
                         style: TextStyle(
                           fontSize: 18,
@@ -515,7 +518,7 @@ class _POEditorProgressWidgetState extends State<POEditorProgressWidget> {
                   ),
                 ),
                 //
-                Positioned(
+                const Positioned(
                   top: 12,
                   right: 12,
                   child: Icon(

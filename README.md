@@ -91,6 +91,10 @@
 [<img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/refs/heads/main/get-it-on-github.png" alt="Get it on Github" height="90">](https://github.com/NO-ob/LoliSnatcher_Droid/releases)
 [<img src="assets/images/izzyondroid_badge_padded.png" alt="Get it at IzzyOnDroid" height="90">](https://apt.izzysoft.de/packages/com.noaisu.loliSnatcher)
 
+### Web
+
+The app can also run in a browser if you host it yourself, see [BUILDING.md](.github/BUILDING.md#web).
+
 ## Building from Source
 
 See [BUILDING.md](.github/BUILDING.md) for instructions.

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' hide Platform;
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -30,6 +30,7 @@ import 'package:lolisnatcher/src/services/get_perms.dart';
 import 'package:lolisnatcher/src/services/image_writer.dart';
 import 'package:lolisnatcher/src/utils/clipboard.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/timed_progress_controller.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/animated_progress_indicator.dart';
@@ -820,7 +821,7 @@ class _HideableAppBarState extends State<HideableAppBar> {
   }
 
   void shareTextAction(String text) {
-    if (PlatformExt.isDesktop) {
+    if (kIsWeb || PlatformExt.isDesktop) {
       ClipboardUtils.copyTextToClipboard(text);
     } else if (Platform.isAndroid) {
       ServiceHandler.loadShareTextIntent(text);
@@ -987,7 +988,7 @@ class _HideableAppBarState extends State<HideableAppBar> {
 
     //
 
-    if (PlatformExt.isDesktop) {
+    if (kIsWeb || PlatformExt.isDesktop) {
       shareCancelToken?.cancel();
       shareCancelToken = CancelToken();
       shareProgress = 0;

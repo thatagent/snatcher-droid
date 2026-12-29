@@ -405,6 +405,14 @@ class Translations$init$en {
 
   /// en: 'Restoring tabs…'
   String get restoringTabs => TranslationOverrides.string(_root.$meta, 'init.restoringTabs', {}) ?? 'Restoring tabs…';
+
+  /// en: 'Limited web version'
+  String get webGatewayMissing => TranslationOverrides.string(_root.$meta, 'init.webGatewayMissing', {}) ?? 'Limited web version';
+
+  /// en: 'Most boorus only allow requests from their own pages, so they won't load here. Host the app with its web server (tool/web_server.dart) to use all of them'
+  String get webGatewayMissingMsg =>
+      TranslationOverrides.string(_root.$meta, 'init.webGatewayMissingMsg', {}) ??
+      'Most boorus only allow requests from their own pages, so they won\'t load here. Host the app with its web server (tool/web_server.dart) to use all of them';
 }
 
 // Path: permissions
@@ -5072,6 +5080,8 @@ extension on Translations {
           'init.loadingBoorus' => TranslationOverrides.string(_root.$meta, 'init.loadingBoorus', {}) ?? 'Loading boorus…',
           'init.loadingTags' => TranslationOverrides.string(_root.$meta, 'init.loadingTags', {}) ?? 'Loading tags…',
           'init.restoringTabs' => TranslationOverrides.string(_root.$meta, 'init.restoringTabs', {}) ?? 'Restoring tabs…',
+          'init.webGatewayMissing' => TranslationOverrides.string(_root.$meta, 'init.webGatewayMissing', {}) ?? 'Limited web version',
+          'init.webGatewayMissingMsg' => TranslationOverrides.string(_root.$meta, 'init.webGatewayMissingMsg', {}) ?? 'Most boorus only allow requests from their own pages, so they won\'t load here. Host the app with its web server (tool/web_server.dart) to use all of them',
           'permissions.localNetworkRequired' =>
             TranslationOverrides.string(_root.$meta, 'permissions.localNetworkRequired', {}) ??
                 'Local network access is required to open this address. Allow Nearby devices permission, then retry.',
@@ -5818,11 +5828,11 @@ extension on Translations {
             TranslationOverrides.string(_root.$meta, 'settings.viewer.shareActionValues.fileWithTags', {}) ?? 'File with tags',
           'settings.viewer.shareActionValues.hydrus' =>
             TranslationOverrides.string(_root.$meta, 'settings.viewer.shareActionValues.hydrus', {}) ?? 'Hydrus',
-          'settings.video.title' => TranslationOverrides.string(_root.$meta, 'settings.video.title', {}) ?? 'Video',
-          'settings.video.disableVideos' => TranslationOverrides.string(_root.$meta, 'settings.video.disableVideos', {}) ?? 'Disable videos',
           _ => null,
         } ??
         switch (path) {
+          'settings.video.title' => TranslationOverrides.string(_root.$meta, 'settings.video.title', {}) ?? 'Video',
+          'settings.video.disableVideos' => TranslationOverrides.string(_root.$meta, 'settings.video.disableVideos', {}) ?? 'Disable videos',
           'settings.video.disableVideosHelp' =>
             TranslationOverrides.string(_root.$meta, 'settings.video.disableVideosHelp', {}) ??
                 'Useful on low end devices that crash when trying to load videos. Gives options to view video in external player or browser instead.',
@@ -6748,11 +6758,11 @@ extension on Translations {
             TranslationOverrides.string(_root.$meta, 'mobileHome.selectBooruForWebview', {}) ?? 'Select booru for webview',
           'mobileHome.lockApp' => TranslationOverrides.string(_root.$meta, 'mobileHome.lockApp', {}) ?? 'Lock app',
           'mobileHome.fileAlreadyExists' => TranslationOverrides.string(_root.$meta, 'mobileHome.fileAlreadyExists', {}) ?? 'File already exists',
-          'mobileHome.failedToDownload' => TranslationOverrides.string(_root.$meta, 'mobileHome.failedToDownload', {}) ?? 'Failed to download',
-          'mobileHome.cancelledByUser' => TranslationOverrides.string(_root.$meta, 'mobileHome.cancelledByUser', {}) ?? 'Cancelled by user',
           _ => null,
         } ??
         switch (path) {
+          'mobileHome.failedToDownload' => TranslationOverrides.string(_root.$meta, 'mobileHome.failedToDownload', {}) ?? 'Failed to download',
+          'mobileHome.cancelledByUser' => TranslationOverrides.string(_root.$meta, 'mobileHome.cancelledByUser', {}) ?? 'Cancelled by user',
           'mobileHome.saveAnyway' => TranslationOverrides.string(_root.$meta, 'mobileHome.saveAnyway', {}) ?? 'Save anyway',
           'mobileHome.skip' => TranslationOverrides.string(_root.$meta, 'mobileHome.skip', {}) ?? 'Skip',
           'mobileHome.retryAll' => ({

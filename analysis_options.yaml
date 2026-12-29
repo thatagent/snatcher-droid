@@ -21,6 +21,7 @@ analyzer:
     - ios/**
     - windows/**
     - linux/**
+    - web/**
 
 formatter:
   page_width: 120

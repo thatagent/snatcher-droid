@@ -1,5 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:clipboard/clipboard.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lolisnatcher/gen/strings.g.dart';
@@ -41,6 +44,18 @@ class ClipboardUtils {
     );
   }
 
+  static Future<Uint8List> _convertToPng(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    final image = (await codec.getNextFrame()).image;
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } finally {
+      image.dispose();
+      codec.dispose();
+    }
+  }
+
   static Future<void> copyImageToClipboard(
     BooruItem item, {
     Booru? booru,
@@ -69,7 +84,8 @@ class ClipboardUtils {
         onReceiveProgress: onReceiveProgress,
       );
 
-      await FlutterClipboard.copyImage(bytes);
+      // browsers accept nothing but png
+      await FlutterClipboard.copyImage(kIsWeb ? await _convertToPng(bytes) : bytes);
 
       if (notify) {
         FlashElements.showSnackbar(

@@ -1,0 +1,610 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:lolisnatcher/src/services/web/gateway_protocol.dart';
+import 'package:path/path.dart' as p;
+
+const _usage = '''
+Serves the web build together with the gateway it uses to reach boorus.
+
+Usage: dart run tool/web_server.dart [options]
+
+  --host <address>          Address to listen on (default: 127.0.0.1)
+  --port <number>           Port to listen on (default: 8080)
+  --dir <path>              Web build to serve (default: build/web)
+  --allowed-host <name>     Host name used to open the page, if it's not
+                            localhost or an IP address. Repeatable.
+  --allowed-origin <url>    Origin allowed to use the gateway if the page is
+                            hosted elsewhere. Repeatable.
+  --allow-private           Let the gateway reach private network addresses.
+                            Always on when listening on a loopback address.
+  --help                    Show this help
+''';
+
+Future<void> main(List<String> args) async {
+  final WebServerConfig config;
+  try {
+    if (args.contains('--help') || args.contains('-h')) {
+      stdout.write(_usage);
+      return;
+    }
+    config = WebServerConfig.fromArgs(args);
+  } on FormatException catch (e) {
+    stderr
+      ..writeln(e.message)
+      ..write(_usage);
+    exitCode = 64;
+    return;
+  }
+
+  if (!File(p.join(config.directory, 'index.html')).existsSync()) {
+    stderr.writeln('No web build in "${config.directory}". Run "flutter build web --no-web-resources-cdn" first.');
+    exitCode = 66;
+    return;
+  }
+
+  final WebServer server;
+  try {
+    server = await WebServer.start(config);
+  } on SocketException catch (e) {
+    stderr.writeln('Failed to listen on ${config.host}:${config.port}: ${e.osError?.message ?? e.message}');
+    exitCode = 69;
+    return;
+  }
+
+  final isAny = server.address == InternetAddress.anyIPv4 || server.address == InternetAddress.anyIPv6;
+  final host = switch (server.address) {
+    _ when isAny => 'localhost',
+    InternetAddress(type: InternetAddressType.IPv6, :final address) => '[$address]',
+    InternetAddress(:final address) => address,
+  };
+  stdout.writeln('LoliSnatcher is available at http://$host:${server.port}/');
+  if (isAny) stdout.writeln('Other devices can use the IP address of this computer instead of localhost.');
+  if (!server.address.isLoopback) {
+    stdout.writeln(
+      'Warning: everyone who can reach this address can send requests to the internet through this computer. '
+      'Put it behind a server with authentication before exposing it outside of a trusted network.',
+    );
+  }
+
+  final signal = Completer<void>();
+  for (final source in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm]) {
+    source.watch().listen((_) {
+      if (!signal.isCompleted) signal.complete();
+    });
+  }
+  await signal.future;
+  await server.close();
+  exit(0);
+}
+
+class WebServerConfig {
+  const WebServerConfig({
+    this.host = '127.0.0.1',
+    this.port = 8080,
+    this.directory = 'build/web',
+    this.allowedHosts = const {},
+    this.allowedOrigins = const {},
+    this.allowPrivate = false,
+  });
+
+  factory WebServerConfig.fromArgs(List<String> args) {
+    var host = '127.0.0.1';
+    var port = 8080;
+    var directory = 'build/web';
+    var allowPrivate = false;
+    final allowedHosts = <String>{};
+    final allowedOrigins = <String>{};
+
+    for (var i = 0; i < args.length; i++) {
+      final separator = args[i].indexOf('=');
+      final name = separator < 0 ? args[i] : args[i].substring(0, separator);
+
+      String value() {
+        final value = separator >= 0 ? args[i].substring(separator + 1) : (i + 1 < args.length ? args[++i] : '');
+        if (value.isEmpty) throw FormatException('Missing value for $name');
+        return value;
+      }
+
+      switch (name) {
+        case '--host':
+          host = value();
+        case '--port':
+          final parsed = int.tryParse(value());
+          if (parsed == null || parsed < 0 || parsed > 65535) throw const FormatException('Invalid port');
+          port = parsed;
+        case '--dir':
+          directory = value();
+        case '--allowed-host':
+          allowedHosts.add(value().toLowerCase());
+        case '--allowed-origin':
+          final origin = Uri.tryParse(value());
+          if (origin == null || !(origin.isScheme('http') || origin.isScheme('https')) || origin.host.isEmpty) {
+            throw const FormatException('Invalid origin, expected something like https://example.com');
+          }
+          allowedOrigins.add(origin.origin);
+        case '--allow-private':
+          allowPrivate = true;
+        default:
+          throw FormatException('Unknown option: ${args[i]}');
+      }
+    }
+    return WebServerConfig(
+      host: host,
+      port: port,
+      directory: directory,
+      allowedHosts: allowedHosts,
+      allowedOrigins: allowedOrigins,
+      allowPrivate: allowPrivate,
+    );
+  }
+
+  final String host;
+  final int port;
+  final String directory;
+  final Set<String> allowedHosts;
+  final Set<String> allowedOrigins;
+  final bool allowPrivate;
+}
+
+class WebServer {
+  WebServer._(this._config, this._server) {
+    final allowPrivate = _config.allowPrivate || _server.address.isLoopback;
+    _gateway = Gateway(allowPrivate: allowPrivate);
+    _server
+      ..autoCompress = true
+      ..defaultResponseHeaders.clear()
+      ..serverHeader = null;
+    _subscription = _server.listen((request) => unawaited(_handle(request)));
+  }
+
+  static Future<WebServer> start(WebServerConfig config) async {
+    return WebServer._(config, await HttpServer.bind(config.host, config.port));
+  }
+
+  final WebServerConfig _config;
+  final HttpServer _server;
+  late final Gateway _gateway;
+  late final StreamSubscription<HttpRequest> _subscription;
+
+  InternetAddress get address => _server.address;
+  int get port => _server.port;
+
+  Future<void> close() async {
+    await _subscription.cancel();
+    await _server.close(force: true);
+    _gateway.close();
+  }
+
+  Future<void> _handle(HttpRequest request) async {
+    final response = request.response;
+    try {
+      if (!_isAllowedHost(request.headers.host)) {
+        // Otherwise any site could point its domain here and act as this page.
+        return await _sendError(
+          response,
+          HttpStatus.misdirectedRequest,
+          'Unknown host "${request.headers.host}". Start the server with --allowed-host to allow it.',
+        );
+      }
+      if (request.uri.path == '/${GatewayProtocol.path}') {
+        await _handleGateway(request);
+      } else {
+        await _serveFile(request);
+      }
+    } on GatewayException catch (e) {
+      await _sendError(response, e.status, e.message);
+    } catch (e, s) {
+      // Expected when the browser cancels a download.
+      if (e is! SocketException && e is! HttpException) stderr.writeln('Request failed: $e\n$s');
+      try {
+        await response.close();
+      } catch (_) {}
+    }
+  }
+
+  bool _isAllowedHost(String? host) {
+    if (host == null) return false;
+    return host == 'localhost' ||
+        InternetAddress.tryParse(host.replaceAll(RegExp(r'^\[|\]$'), '')) != null ||
+        _config.allowedHosts.contains(host.toLowerCase());
+  }
+
+  Future<void> _handleGateway(HttpRequest request) async {
+    final response = request.response;
+    final origin = request.headers.value('origin');
+    if (origin != null && _config.allowedOrigins.contains(origin)) {
+      response.headers
+        ..set(HttpHeaders.accessControlAllowOriginHeader, origin)
+        ..set(HttpHeaders.accessControlExposeHeadersHeader, '*')
+        ..add(HttpHeaders.varyHeader, 'origin');
+      if (request.method == 'OPTIONS') {
+        response
+          ..statusCode = HttpStatus.noContent
+          ..headers.set(HttpHeaders.accessControlAllowMethodsHeader, Gateway.methods.join(', '))
+          ..headers.set(
+            HttpHeaders.accessControlAllowHeadersHeader,
+            '${GatewayProtocol.headersHeader}, ${GatewayProtocol.redirectHeader}, content-type, range',
+          )
+          ..headers.set(HttpHeaders.accessControlMaxAgeHeader, '86400');
+        return response.close();
+      }
+    }
+
+    final target = request.uri.queryParameters[GatewayProtocol.urlParam];
+    if (target == null) {
+      response.headers
+        ..contentType = ContentType.json
+        ..set(HttpHeaders.cacheControlHeader, 'no-store');
+      response.write(jsonEncode({'name': GatewayProtocol.name, 'version': GatewayProtocol.version}));
+      return response.close();
+    }
+
+    if (!_isFromApp(request)) {
+      throw const GatewayException(HttpStatus.forbidden, 'Only the web app can use the gateway');
+    }
+    await _gateway.forward(request, target);
+  }
+
+  /// Keeps other sites open in the same browser from using the gateway.
+  bool _isFromApp(HttpRequest request) {
+    final headers = request.headers;
+    final origin = headers.value('origin');
+    if (origin != null && _config.allowedOrigins.contains(origin)) return true;
+
+    // Upstream content must never run or be displayed as a page of this origin.
+    if (headers.value('sec-fetch-mode') == 'navigate') return false;
+    const destinations = {'', 'empty', 'image', 'video', 'audio'};
+    if (!destinations.contains(headers.value('sec-fetch-dest') ?? '')) return false;
+
+    final site = headers.value('sec-fetch-site');
+    if (site == 'same-origin') return true;
+
+    final referer = Uri.tryParse(headers.value('referer') ?? '');
+    if (referer != null && referer.hasScheme && _config.allowedOrigins.contains(referer.origin)) return true;
+    if (site != null) return false;
+
+    // Browsers omit Sec-Fetch-* outside of https and localhost. Other sites
+    // can't send custom headers here without passing a CORS check first.
+    if (headers.value(GatewayProtocol.headersHeader) != null) return true;
+    return referer != null && referer.hasAuthority && referer.authority == headers.value('host');
+  }
+
+  static const _contentTypes = {
+    '.bin': 'application/octet-stream',
+    '.css': 'text/css; charset=utf-8',
+    '.gif': 'image/gif',
+    '.html': 'text/html; charset=utf-8',
+    '.ico': 'image/x-icon',
+    '.jpg': 'image/jpeg',
+    '.js': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.otf': 'font/otf',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+    '.ttf': 'font/ttf',
+    '.wasm': 'application/wasm',
+    '.webp': 'image/webp',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+  };
+
+  Future<void> _serveFile(HttpRequest request) async {
+    final response = request.response;
+    if (request.method != 'GET' && request.method != 'HEAD') {
+      response.headers.set(HttpHeaders.allowHeader, 'GET, HEAD');
+      return _sendError(response, HttpStatus.methodNotAllowed, 'Method not allowed');
+    }
+
+    final root = p.canonicalize(_config.directory);
+    final List<String> segments;
+    try {
+      segments = request.uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    } on FormatException {
+      return _sendError(response, HttpStatus.badRequest, 'Invalid path');
+    }
+    final file = File(p.canonicalize(p.joinAll([root, if (segments.isEmpty) 'index.html' else ...segments])));
+    final stat = file.statSync();
+    if (!p.isWithin(root, file.path) || stat.type != FileSystemEntityType.file) {
+      return _sendError(response, HttpStatus.notFound, 'Not found');
+    }
+
+    // File names don't change between builds, so browsers have to revalidate.
+    final etag = '"${stat.modified.millisecondsSinceEpoch.toRadixString(16)}-${stat.size.toRadixString(16)}"';
+    response.headers
+      ..set(HttpHeaders.etagHeader, etag)
+      ..set(HttpHeaders.cacheControlHeader, 'no-cache')
+      ..set('x-content-type-options', 'nosniff')
+      ..set('x-frame-options', 'SAMEORIGIN')
+      ..set('referrer-policy', 'same-origin');
+    if (request.headers.value(HttpHeaders.ifNoneMatchHeader)?.contains(etag) ?? false) {
+      response.statusCode = HttpStatus.notModified;
+      return response.close();
+    }
+
+    final contentType = _contentTypes[p.extension(file.path).toLowerCase()] ?? 'application/octet-stream';
+    response.headers.set(HttpHeaders.contentTypeHeader, contentType);
+    if (request.method == 'HEAD') {
+      response.contentLength = stat.size;
+      return response.close();
+    }
+    await response.addStream(file.openRead());
+    await response.close();
+  }
+
+  static Future<void> _sendError(HttpResponse response, int status, String message) async {
+    try {
+      response
+        ..statusCode = status
+        ..headers.contentType = ContentType.text
+        ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+        ..headers.set(GatewayProtocol.errorHeader, '1')
+        ..write(message);
+      await response.close();
+    } catch (_) {
+      // Headers were already sent or the browser is gone.
+    }
+  }
+}
+
+class GatewayException implements Exception {
+  const GatewayException(this.status, this.message);
+
+  final int status;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Performs requests on behalf of the page.
+class Gateway {
+  Gateway({required this.allowPrivate}) {
+    _client = HttpClient()
+      ..autoUncompress = false
+      ..connectionTimeout = const Duration(seconds: 30)
+      ..idleTimeout = const Duration(seconds: 15)
+      ..findProxy = HttpClient.findProxyFromEnvironment
+      ..connectionFactory = _connect;
+  }
+
+  static const methods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
+  static const _maxRedirects = 10;
+
+  final bool allowPrivate;
+  late final HttpClient _client;
+
+  static const _blockedRequestHeaders = {
+    'connection',
+    'content-length',
+    'expect',
+    'host',
+    'keep-alive',
+    'proxy-authorization',
+    'proxy-connection',
+    'te',
+    'trailer',
+    'transfer-encoding',
+    'upgrade',
+  };
+
+  /// Sent by the browser for the page's request, but meant for the site. Its
+  /// User-Agent isn't one of them: native builds send the default one of HttpClient
+  /// when the app doesn't set it, and some sites only block browser ones.
+  static const _copiedRequestHeaders = [
+    'accept-encoding',
+    'if-modified-since',
+    'if-none-match',
+    'if-range',
+    'range',
+  ];
+
+  /// Anything else could change how the browser treats this origin.
+  static const _copiedResponseHeaders = {
+    'accept-ranges',
+    'age',
+    'cache-control',
+    'content-disposition',
+    'content-encoding',
+    'content-language',
+    'content-range',
+    'content-type',
+    'date',
+    'etag',
+    'expires',
+    'last-modified',
+    'retry-after',
+    'server',
+  };
+
+  void close() => _client.close(force: true);
+
+  Future<void> forward(HttpRequest request, String target) async {
+    if (!methods.contains(request.method)) {
+      throw const GatewayException(HttpStatus.methodNotAllowed, 'Method not allowed');
+    }
+
+    final headers = _requestHeaders(request);
+    final manualRedirect = request.headers.value(GatewayProtocol.redirectHeader) == GatewayProtocol.redirectManual;
+    var uri = _parseTarget(target);
+    var method = request.method;
+
+    for (var redirects = 0; ; redirects++) {
+      final hasBody = method != 'GET' && method != 'HEAD';
+      final upstream = await _send(method, uri, headers, hasBody ? request : null);
+      final location = upstream.headers.value(HttpHeaders.locationHeader);
+      // Same rules as HttpClient, which native builds use: with a body only 303
+      // is followed, so that the app can see cookies set by a login form.
+      final isRedirect =
+          upstream.statusCode == HttpStatus.seeOther ||
+          !hasBody && const {301, 302, 307, 308}.contains(upstream.statusCode);
+      if (!isRedirect || location == null || manualRedirect) {
+        return _respond(request.response, upstream, uri);
+      }
+
+      unawaited(upstream.drain<void>().catchError((_) {}));
+      if (redirects == _maxRedirects) {
+        throw const GatewayException(HttpStatus.badGateway, 'Too many redirects');
+      }
+
+      final next = _parseTarget('${uri.resolve(location)}');
+      if (next.origin != uri.origin) {
+        headers
+          ..remove(HttpHeaders.cookieHeader)
+          ..remove(HttpHeaders.authorizationHeader);
+      }
+      if (hasBody) {
+        method = 'GET';
+        headers.remove(HttpHeaders.contentTypeHeader);
+      }
+      uri = next;
+    }
+  }
+
+  Map<String, String> _requestHeaders(HttpRequest request) {
+    final encoded =
+        request.headers.value(GatewayProtocol.headersHeader) ??
+        request.uri.queryParameters[GatewayProtocol.headersParam];
+    final headers = <String, String>{
+      for (final name in _copiedRequestHeaders) name: ?request.headers.value(name),
+    };
+    if (encoded != null) {
+      try {
+        for (final MapEntry(:key, :value) in GatewayProtocol.decodeHeaders(encoded).entries) {
+          final name = key.toLowerCase();
+          if (!_blockedRequestHeaders.contains(name) && value.isNotEmpty) headers[name] = value;
+        }
+      } on FormatException {
+        throw const GatewayException(HttpStatus.badRequest, 'Invalid headers');
+      }
+    }
+    return headers;
+  }
+
+  static Uri _parseTarget(String target) {
+    final uri = Uri.tryParse(target);
+    if (uri == null || uri.host.isEmpty || !(uri.isScheme('http') || uri.isScheme('https'))) {
+      throw const GatewayException(HttpStatus.badRequest, 'Invalid URL');
+    }
+    return uri;
+  }
+
+  Future<HttpClientResponse> _send(String method, Uri uri, Map<String, String> headers, HttpRequest? body) async {
+    try {
+      final request = await _client.openUrl(method, uri);
+      request.followRedirects = false;
+      headers.forEach(request.headers.set);
+      if (body != null) {
+        request.contentLength = body.contentLength;
+        await request.addStream(body);
+      }
+      return await request.close();
+    } on GatewayException {
+      rethrow;
+    } catch (e) {
+      final message = switch (e) {
+        SocketException(:final message, :final osError) => osError?.message ?? message,
+        HandshakeException(:final message, :final osError) => osError?.message ?? message,
+        HttpException(:final message) => message,
+        FormatException(:final message) => message,
+        _ => '${e.runtimeType}',
+      };
+      throw GatewayException(HttpStatus.badGateway, 'Failed to reach ${uri.host}: $message');
+    }
+  }
+
+  Future<void> _respond(HttpResponse response, HttpClientResponse upstream, Uri uri) async {
+    response
+      ..statusCode = upstream.statusCode
+      ..reasonPhrase = upstream.reasonPhrase
+      ..contentLength = upstream.contentLength;
+    upstream.headers.forEach((name, values) {
+      if (_copiedResponseHeaders.contains(name)) response.headers.set(name, values);
+    });
+    final cookies = upstream.headers[HttpHeaders.setCookieHeader];
+    if (cookies != null) response.headers.set(GatewayProtocol.setCookieHeader, GatewayProtocol.encodeList(cookies));
+    if (upstream.headers.value(HttpHeaders.cacheControlHeader) == null &&
+        upstream.headers.value(HttpHeaders.expiresHeader) == null) {
+      // Without it browsers guess how long to keep the response.
+      response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+    }
+    response.headers
+      ..set(GatewayProtocol.finalUrlHeader, '$uri')
+      ..add(
+        HttpHeaders.varyHeader,
+        '${GatewayProtocol.headersHeader}, ${GatewayProtocol.redirectHeader}, accept-encoding',
+      )
+      ..set('content-security-policy', "sandbox; default-src 'none'")
+      ..set('cross-origin-resource-policy', 'cross-origin')
+      ..set('x-content-type-options', 'nosniff');
+    await response.addStream(upstream);
+    await response.close();
+  }
+
+  /// Resolves the host here, so the address which was checked is the one used.
+  Future<ConnectionTask<Socket>> _connect(Uri uri, String? proxyHost, int? proxyPort) async {
+    if (proxyHost != null && proxyPort != null) {
+      // The proxy resolves the name, so this can only refuse what's known here.
+      await _resolve(uri.host, ignoreFailure: true);
+      return Socket.startConnect(proxyHost, proxyPort);
+    }
+
+    final task = await Socket.startConnect(await _resolve(uri.host) ?? uri.host, uri.port);
+    if (!uri.isScheme('https')) return task;
+    return ConnectionTask.fromSocket(
+      task.socket.then((socket) => SecureSocket.secure(socket, host: uri.host)),
+      task.cancel,
+    );
+  }
+
+  /// Null if any address is allowed or the name is unknown here.
+  Future<InternetAddress?> _resolve(String host, {bool ignoreFailure = false}) async {
+    if (allowPrivate) return null;
+    final List<InternetAddress> addresses;
+    try {
+      final literal = InternetAddress.tryParse(host);
+      addresses = literal != null ? [literal] : await InternetAddress.lookup(host);
+    } on SocketException {
+      if (ignoreFailure) return null;
+      rethrow;
+    }
+    if (addresses.any(isPrivateAddress)) {
+      throw const GatewayException(
+        HttpStatus.forbidden,
+        'Private network addresses are blocked. Start the server with --allow-private to allow them.',
+      );
+    }
+    // Not every network has working IPv6.
+    return addresses.firstWhere((a) => a.type == InternetAddressType.IPv4, orElse: () => addresses.first);
+  }
+}
+
+/// Whether [address] isn't reachable from the public internet.
+bool isPrivateAddress(InternetAddress address) {
+  var bytes = address.rawAddress;
+  if (bytes.length == 16) {
+    final isMapped = bytes.take(10).every((b) => b == 0) && bytes[10] == 0xff && bytes[11] == 0xff;
+    final isNat64 = bytes[0] == 0 && bytes[1] == 0x64 && bytes[2] == 0xff && bytes[3] == 0x9b;
+    if (isMapped || isNat64) {
+      bytes = bytes.sublist(12);
+    } else {
+      // Only 2000::/3 is assigned for global use. 2002::/16 (6to4) and
+      // 2001::/32 (Teredo) embed IPv4 addresses.
+      final isTunnel = bytes[0] == 0x20 && (bytes[1] == 0x02 || bytes[1] == 0x01 && bytes[2] == 0 && bytes[3] == 0);
+      return bytes[0] & 0xe0 != 0x20 || isTunnel;
+    }
+  }
+  return switch ((bytes[0], bytes[1], bytes[2])) {
+    (0 || 10 || 127, _, _) => true,
+    (100, >= 64 && <= 127, _) => true,
+    (169, 254, _) => true,
+    (172, >= 16 && <= 31, _) => true,
+    (192, 168, _) => true,
+    (192, 0, 0) => true,
+    (198, 18 || 19, _) => true,
+    (>= 224, _, _) => true,
+    _ => false,
+  };
+}

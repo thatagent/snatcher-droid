@@ -1,7 +1,8 @@
-import 'dart:io';
+import 'dart:io' hide Platform;
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:dio/dio.dart';
@@ -14,9 +15,11 @@ import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/data/constants.dart';
 import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/services/web/web_cookie_jar.dart';
 import 'package:lolisnatcher/src/utils/content_policy.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/widgets/dialogs/timed_leave_dialog.dart';
 import 'package:lolisnatcher/src/widgets/webview/webview_page.dart';
 
@@ -337,7 +340,12 @@ class Tools {
     return false;
   }
 
+  /// Used instead of [CookieManager] in browsers.
+  static final WebCookieJar webCookieJar = WebCookieJar();
+
   static Future<String> getCookies(String uri) async {
+    if (kIsWeb) return webCookieJar.cookiesFor(Uri.parse(uri));
+
     String cookieString = '';
     if (PlatformExt.hasWebviewSupport) {
       try {
@@ -367,6 +375,11 @@ class Tools {
 
   static Future<bool> saveCookies(String uri, List<String> cookies) async {
     if (cookies.isEmpty) return true;
+
+    if (kIsWeb) {
+      webCookieJar.save(Uri.parse(uri), cookies);
+      return true;
+    }
 
     if (PlatformExt.hasWebviewSupport) {
       try {

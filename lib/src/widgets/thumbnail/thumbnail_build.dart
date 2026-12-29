@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -207,7 +208,7 @@ class ThumbnailBuild extends StatelessWidget {
 
                         widgets.add(
                           GestureDetector(
-                            onTap: possibleBooru != null && ContentPolicy.canOpenWebview
+                            onTap: !kIsWeb && possibleBooru != null && ContentPolicy.canOpenWebview
                                 ? () {
                                     final String? url = possibleBooru.baseURL;
                                     if (url == null || url.isEmpty) {

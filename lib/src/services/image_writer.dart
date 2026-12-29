@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' hide Platform;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +15,7 @@ import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/services/saf_file_cache.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 
 class ImageWriter {
@@ -563,12 +564,16 @@ class ImageWriter {
       final Uint8List? fileBytes = await ServiceHandler.getSAFFile(contentUri);
       final String fileExt = await ServiceHandler.getSAFFileExtension(contentUri);
       if (fileBytes != null && fileExt.isNotEmpty) {
-        final String path = await ServiceHandler.getConfigDir();
-        await File('${path}mascot.$fileExt').writeAsBytes(fileBytes);
-        return '${path}mascot.$fileExt';
+        return writeMascotBytes(fileBytes, fileExt);
       }
     }
     return '';
+  }
+
+  Future<String> writeMascotBytes(Uint8List bytes, String fileExt) async {
+    final String path = await ServiceHandler.getConfigDir();
+    await File('${path}mascot.$fileExt').writeAsBytes(bytes);
+    return '${path}mascot.$fileExt';
   }
 
   Future<bool> setPaths() async {

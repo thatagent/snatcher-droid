@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:device_info_plus/device_info_plus.dart';
@@ -38,8 +37,11 @@ import 'package:lolisnatcher/src/pages/mobile_home_page.dart';
 import 'package:lolisnatcher/src/pages/settings/booru_edit_page.dart';
 import 'package:lolisnatcher/src/pages/settings/language_page.dart';
 import 'package:lolisnatcher/src/services/image_writer.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
+import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
 import 'package:lolisnatcher/src/widgets/root/dev_overlay.dart';
 import 'package:lolisnatcher/src/widgets/root/image_stats.dart';
@@ -49,7 +51,9 @@ import 'package:lolisnatcher/src/widgets/webview/webview_page.dart';
 void main() async {
   CustomWidgetsBinding.ensureInitialized();
 
-  if (Platform.isWindows || Platform.isLinux) {
+  if (kIsWeb) {
+    await WebSupport.initialize();
+  } else if (Platform.isWindows || Platform.isLinux) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
@@ -124,6 +128,20 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
     });
 
     settingsHandler.isDebug.addListener(devOverlayListener);
+
+    if (kIsWeb && !WebSupport.hasGateway) {
+      FlashElements.showSnackbar(
+        title: Text(
+          loc.init.webGatewayMissing,
+          style: const TextStyle(fontSize: 20),
+        ),
+        content: Text(loc.init.webGatewayMissingMsg),
+        sideColor: Colors.yellow,
+        leadingIcon: Icons.warning_amber,
+        leadingIconColor: Colors.yellow,
+        duration: null,
+      );
+    }
   }
 
   void registerGlobalOverlay(BuildContext context) {
@@ -504,7 +522,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     initedDeepLinks = true;
 
-    if (PlatformExt.isMobile) {
+    if (!kIsWeb && PlatformExt.isMobile) {
       appLinks = AppLinks();
 
       final Uri? initialLink = await appLinks!.getInitialLink();
@@ -567,7 +585,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (PlatformExt.isMobile) {
+    if (!kIsWeb && PlatformExt.isMobile) {
       ServiceHandler.setSystemUiVisibility(true);
 
       // force landscape orientation if enabled desktop mode on mobile device

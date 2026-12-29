@@ -47,40 +47,44 @@ class DatabaseBackupService {
     }
     final connection = await openDatabase(file.path, readOnly: true, singleInstance: false);
     try {
-      final integrity = await connection.rawQuery('PRAGMA integrity_check');
-      if (integrity.length != 1 || integrity.single.values.single != 'ok') {
-        throw const FormatException('Database backup failed integrity validation');
-      }
-      // Require the original core schema, allowing older backups whose optional
-      // tables/columns are added by DBHandler.updateTable on the next startup.
-      const requiredColumns = {
-        'BooruItem': {
-          'id',
-          'thumbnailURL',
-          'sampleURL',
-          'fileURL',
-          'postURL',
-          'mediaType',
-          'isSnatched',
-          'isFavourite',
-        },
-        'Tag': {'id', 'name'},
-        'ImageTag': {'tagID', 'booruItemID'},
-      };
-      final tables = await connection.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'");
-      final tableNames = tables.map((row) => row['name']).whereType<String>().map((name) => name.toLowerCase()).toSet();
-      for (final entry in requiredColumns.entries) {
-        if (!tableNames.contains(entry.key.toLowerCase())) {
-          throw FormatException('Database backup is missing ${entry.key}');
-        }
-        final columns = await connection.rawQuery('PRAGMA table_info("${entry.key}")');
-        final names = columns.map((row) => row['name']).whereType<String>().map((name) => name.toLowerCase()).toSet();
-        if (!names.containsAll(entry.value.map((name) => name.toLowerCase()))) {
-          throw FormatException('Database backup has an incompatible ${entry.key} table');
-        }
-      }
+      await validateConnection(connection);
     } finally {
       await connection.close();
+    }
+  }
+
+  Future<void> validateConnection(Database connection) async {
+    final integrity = await connection.rawQuery('PRAGMA integrity_check');
+    if (integrity.length != 1 || integrity.single.values.single != 'ok') {
+      throw const FormatException('Database backup failed integrity validation');
+    }
+    // Require the original core schema, allowing older backups whose optional
+    // tables/columns are added by DBHandler.updateTable on the next startup.
+    const requiredColumns = {
+      'BooruItem': {
+        'id',
+        'thumbnailURL',
+        'sampleURL',
+        'fileURL',
+        'postURL',
+        'mediaType',
+        'isSnatched',
+        'isFavourite',
+      },
+      'Tag': {'id', 'name'},
+      'ImageTag': {'tagID', 'booruItemID'},
+    };
+    final tables = await connection.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'");
+    final tableNames = tables.map((row) => row['name']).whereType<String>().map((name) => name.toLowerCase()).toSet();
+    for (final entry in requiredColumns.entries) {
+      if (!tableNames.contains(entry.key.toLowerCase())) {
+        throw FormatException('Database backup is missing ${entry.key}');
+      }
+      final columns = await connection.rawQuery('PRAGMA table_info("${entry.key}")');
+      final names = columns.map((row) => row['name']).whereType<String>().map((name) => name.toLowerCase()).toSet();
+      if (!names.containsAll(entry.value.map((name) => name.toLowerCase()))) {
+        throw FormatException('Database backup has an incompatible ${entry.key} table');
+      }
     }
   }
 

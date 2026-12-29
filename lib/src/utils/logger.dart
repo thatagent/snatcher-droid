@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as dev;
-import 'dart:io';
+import 'dart:io' hide Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/widgets/common/compact_error_widget.dart';
 import 'package:talker/talker.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
@@ -242,6 +243,9 @@ class _DailyFileLogger {
   StreamSubscription<String>? _logcatErrorSubscription;
 
   Future<void> _initialize() async {
+    // The browser console is the only place for logs there.
+    if (kIsWeb) return;
+
     try {
       _logDirectory = await _resolveLogDirectory();
       await _logDirectory.create(recursive: true);

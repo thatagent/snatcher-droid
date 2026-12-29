@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:fvp/fvp.dart' as fvp;
@@ -135,132 +136,134 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
                 title: context.loc.settings.video.startVideosMuted,
               ),
               //
-              const SettingsButton(name: '', enabled: false),
-              SettingsButton(
-                name: context.loc.settings.video.experimental,
-                icon: const Icon(Icons.science),
-              ),
-              SettingsDropdown(
-                value: videoBackendMode,
-                items: VideoBackendMode.allowedValues,
-                itemTitleBuilder: (item) => switch (item) {
-                  VideoBackendMode.normal => context.loc.settings.video.backendDefault,
-                  VideoBackendMode.mpv => context.loc.settings.video.backendMPV,
-                  VideoBackendMode.mdk => context.loc.settings.video.backendMDK,
-                  _ => '',
-                },
-                itemSubtitleBuilder: (item) => switch (item) {
-                  VideoBackendMode.normal => context.loc.settings.video.backendDefaultHelp,
-                  VideoBackendMode.mpv => context.loc.settings.video.backendMPVHelp,
-                  VideoBackendMode.mdk => context.loc.settings.video.backendMDKHelp,
-                  _ => '',
-                },
-                onChanged: (newValue) {
-                  setState(() {
-                    videoBackendMode = newValue ?? VideoBackendMode.defaultValue;
-                  });
-                },
-                title: context.loc.settings.video.videoPlayerBackend,
-              ),
+              if (!kIsWeb) ...[
+                const SettingsButton(name: '', enabled: false),
+                SettingsButton(
+                  name: context.loc.settings.video.experimental,
+                  icon: const Icon(Icons.science),
+                ),
+                SettingsDropdown(
+                  value: videoBackendMode,
+                  items: VideoBackendMode.allowedValues,
+                  itemTitleBuilder: (item) => switch (item) {
+                    VideoBackendMode.normal => context.loc.settings.video.backendDefault,
+                    VideoBackendMode.mpv => context.loc.settings.video.backendMPV,
+                    VideoBackendMode.mdk => context.loc.settings.video.backendMDK,
+                    _ => '',
+                  },
+                  itemSubtitleBuilder: (item) => switch (item) {
+                    VideoBackendMode.normal => context.loc.settings.video.backendDefaultHelp,
+                    VideoBackendMode.mpv => context.loc.settings.video.backendMPVHelp,
+                    VideoBackendMode.mdk => context.loc.settings.video.backendMDKHelp,
+                    _ => '',
+                  },
+                  onChanged: (newValue) {
+                    setState(() {
+                      videoBackendMode = newValue ?? VideoBackendMode.defaultValue;
+                    });
+                  },
+                  title: context.loc.settings.video.videoPlayerBackend,
+                ),
 
-              AnimatedSize(
-                duration: const Duration(milliseconds: 300),
-                child: (!videoBackendMode.isNormal)
-                    ? Column(
-                        children: [
-                          if (videoBackendMode.isMpv) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
-                              child: Text(
-                                context.loc.settings.video.mpvSettingsHelp,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 300),
+                  child: (!videoBackendMode.isNormal)
+                      ? Column(
+                          children: [
+                            if (videoBackendMode.isMpv) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
+                                child: Text(
+                                  context.loc.settings.video.mpvSettingsHelp,
+                                ),
+                              ),
+                              SettingsToggle(
+                                value: altVideoPlayerHwAccel,
+                                onChanged: (newValue) {
+                                  setState(() {
+                                    altVideoPlayerHwAccel = newValue;
+                                  });
+                                },
+                                title: context.loc.settings.video.mpvUseHardwareAcceleration,
+                              ),
+                              SettingsDropdown<MpvVideoOutput>(
+                                value: altVideoPlayerVO,
+                                items: MpvVideoOutput.values,
+                                onReset: () {
+                                  setState(() {
+                                    altVideoPlayerVO = MpvVideoOutput.defaultValue;
+                                  });
+                                },
+                                onChanged: (MpvVideoOutput? newValue) {
+                                  setState(() {
+                                    altVideoPlayerVO = newValue ?? MpvVideoOutput.defaultValue;
+                                  });
+                                },
+                                title: context.loc.settings.video.mpvVO,
+                                itemTitleBuilder: (e) => e?.locName ?? '',
+                              ),
+                              SettingsDropdown<MpvHardwareDecoding>(
+                                value: altVideoPlayerHWDEC,
+                                items: MpvHardwareDecoding.values,
+                                onReset: () {
+                                  setState(() {
+                                    altVideoPlayerHWDEC = MpvHardwareDecoding.defaultValue;
+                                  });
+                                },
+                                onChanged: (MpvHardwareDecoding? newValue) {
+                                  setState(() {
+                                    altVideoPlayerHWDEC = newValue ?? MpvHardwareDecoding.defaultValue;
+                                  });
+                                },
+                                title: context.loc.settings.video.mpvHWDEC,
+                                itemTitleBuilder: (e) => e?.locName ?? '',
+                              ),
+                            ],
+                            SettingsOptionsList<VideoCacheMode>(
+                              value: videoCacheMode,
+                              items: VideoCacheMode.values,
+                              onChanged: (VideoCacheMode? newValue) {
+                                setState(() {
+                                  videoCacheMode = newValue ?? VideoCacheMode.defaultValue;
+                                });
+                              },
+                              title: context.loc.settings.video.videoCacheMode,
+                              itemTitleBuilder: (e) => e?.locName ?? '',
+                              subtitle: const Text(
+                                '''Videos on some Boorus may not work correctly (i.e. endless loading) when using Stream video cache mode. In that case try using Cache mode. Otherwise player will retry with Cache mode automatically if video is in initial buffering state for 10+ seconds and video file size is less than 25mb''',
+                              ),
+                              trailingIcon: IconButton(
+                                icon: const Icon(Icons.help_outline),
+                                onPressed: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (context) {
+                                      return SettingsDialog(
+                                        title: Text(context.loc.settings.video.cacheModes.title),
+                                        contentItems: [
+                                          Text(context.loc.settings.video.cacheModes.streamMode),
+                                          Text(context.loc.settings.video.cacheModes.cacheMode),
+                                          Text(context.loc.settings.video.cacheModes.streamCacheMode),
+                                          const Text(''),
+                                          Text(context.loc.settings.video.cacheModes.cacheNote),
+                                          const Text(''),
+                                          if (PlatformExt.isDesktop)
+                                            Text(context.loc.settings.video.cacheModes.desktopWarning),
+                                        ],
+                                      );
+                                    },
+                                  );
+                                },
                               ),
                             ),
-                            SettingsToggle(
-                              value: altVideoPlayerHwAccel,
-                              onChanged: (newValue) {
-                                setState(() {
-                                  altVideoPlayerHwAccel = newValue;
-                                });
-                              },
-                              title: context.loc.settings.video.mpvUseHardwareAcceleration,
-                            ),
-                            SettingsDropdown<MpvVideoOutput>(
-                              value: altVideoPlayerVO,
-                              items: MpvVideoOutput.values,
-                              onReset: () {
-                                setState(() {
-                                  altVideoPlayerVO = MpvVideoOutput.defaultValue;
-                                });
-                              },
-                              onChanged: (MpvVideoOutput? newValue) {
-                                setState(() {
-                                  altVideoPlayerVO = newValue ?? MpvVideoOutput.defaultValue;
-                                });
-                              },
-                              title: context.loc.settings.video.mpvVO,
-                              itemTitleBuilder: (e) => e?.locName ?? '',
-                            ),
-                            SettingsDropdown<MpvHardwareDecoding>(
-                              value: altVideoPlayerHWDEC,
-                              items: MpvHardwareDecoding.values,
-                              onReset: () {
-                                setState(() {
-                                  altVideoPlayerHWDEC = MpvHardwareDecoding.defaultValue;
-                                });
-                              },
-                              onChanged: (MpvHardwareDecoding? newValue) {
-                                setState(() {
-                                  altVideoPlayerHWDEC = newValue ?? MpvHardwareDecoding.defaultValue;
-                                });
-                              },
-                              title: context.loc.settings.video.mpvHWDEC,
-                              itemTitleBuilder: (e) => e?.locName ?? '',
-                            ),
                           ],
-                          SettingsOptionsList<VideoCacheMode>(
-                            value: videoCacheMode,
-                            items: VideoCacheMode.values,
-                            onChanged: (VideoCacheMode? newValue) {
-                              setState(() {
-                                videoCacheMode = newValue ?? VideoCacheMode.defaultValue;
-                              });
-                            },
-                            title: context.loc.settings.video.videoCacheMode,
-                            itemTitleBuilder: (e) => e?.locName ?? '',
-                            subtitle: const Text(
-                              '''Videos on some Boorus may not work correctly (i.e. endless loading) when using Stream video cache mode. In that case try using Cache mode. Otherwise player will retry with Cache mode automatically if video is in initial buffering state for 10+ seconds and video file size is less than 25mb''',
-                            ),
-                            trailingIcon: IconButton(
-                              icon: const Icon(Icons.help_outline),
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (context) {
-                                    return SettingsDialog(
-                                      title: Text(context.loc.settings.video.cacheModes.title),
-                                      contentItems: [
-                                        Text(context.loc.settings.video.cacheModes.streamMode),
-                                        Text(context.loc.settings.video.cacheModes.cacheMode),
-                                        Text(context.loc.settings.video.cacheModes.streamCacheMode),
-                                        const Text(''),
-                                        Text(context.loc.settings.video.cacheModes.cacheNote),
-                                        const Text(''),
-                                        if (PlatformExt.isDesktop)
-                                          Text(context.loc.settings.video.cacheModes.desktopWarning),
-                                      ],
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      )
-                    : LayoutBuilder(
-                        // used to avoid animating width change
-                        builder: (_, constraints) => SizedBox(width: constraints.maxWidth),
-                      ),
-              ),
+                        )
+                      : LayoutBuilder(
+                          // used to avoid animating width change
+                          builder: (_, constraints) => SizedBox(width: constraints.maxWidth),
+                        ),
+                ),
+              ],
             ],
           ),
         ),

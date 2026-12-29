@@ -9,6 +9,7 @@ import 'package:flutter/painting.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_avif/flutter_avif.dart';
+import 'package:image/image.dart' as img;
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 
 import 'package:lolisnatcher/src/services/image_writer.dart';
@@ -18,6 +19,15 @@ import 'package:lolisnatcher/src/widgets/image/abstract_custom_network_image.dar
 
 /// Shared logic for downloading, caching, and atomic writing of images.
 class NetworkImageLoader {
+  static bool isIcon(Uint8List bytes) =>
+      bytes.length > 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 1 && bytes[3] == 0;
+
+  /// Most favicons are .ico files, which the web engine can't decode.
+  static Uint8List convertIcon(Uint8List bytes) {
+    final icon = img.IcoDecoder().decodeImageLargest(bytes);
+    return icon == null ? bytes : img.encodePng(icon);
+  }
+
   static const Duration _defaultReceiveTimeout = Duration(seconds: 30);
 
   static Future<void> _commitCacheFile(File tempFile, String destPath) async {
@@ -77,6 +87,9 @@ class NetworkImageLoader {
     required void Function(bool)? onCacheDetected,
     void Function(int, int?)? onReceiveProgress,
   }) async {
+    // Browsers cache responses on their own, and dio would offer the file as a download.
+    if (kIsWeb) withCache = false;
+
     final Uri resolved = Uri.base.resolve(url);
     final String cacheFilePath = await ImageWriter().getCachePathString(
       resolved.toString(),
@@ -374,7 +387,9 @@ class CustomNetworkImage extends ImageProvider<custom_network_image.CustomNetwor
         throw Exception('CustomNetworkImage is an empty file: ${key.url}');
       }
 
-      final fixedBytes = await NetworkImageLoader.tryFixGifSpeed(key.url, bytes);
+      final fixedBytes = kIsWeb && NetworkImageLoader.isIcon(bytes)
+          ? NetworkImageLoader.convertIcon(bytes)
+          : await NetworkImageLoader.tryFixGifSpeed(key.url, bytes);
 
       final ui.ImmutableBuffer buffer = await ui.ImmutableBuffer.fromUint8List(fixedBytes);
       return await decode(buffer);

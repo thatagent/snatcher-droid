@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:get/get.dart' hide FirstWhereOrNullExt;
@@ -205,7 +206,7 @@ class MainDrawer extends StatelessWidget {
                     return const SizedBox.shrink();
                   }),
                   //
-                  if (PlatformExt.isDesktop)
+                  if (!kIsWeb && PlatformExt.isDesktop)
                     SettingsButton(
                       name: context.loc.closeTheApp,
                       icon: const Icon(Icons.exit_to_app),

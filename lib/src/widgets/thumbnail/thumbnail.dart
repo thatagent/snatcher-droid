@@ -16,6 +16,7 @@ import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/handlers/booru_handler_factory.dart';
 import 'package:lolisnatcher/src/handlers/database_handler.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/debouncer.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
@@ -204,7 +205,7 @@ class _ThumbnailState extends State<_ThumbnailImage> {
           );
 
     // on desktop devicePixelRatio is not working?
-    final bool shouldResize = (thumbWidth != null || thumbHeight != null) && !PlatformExt.isDesktop;
+    final bool shouldResize = (thumbWidth != null || thumbHeight != null) && (kIsWeb || !PlatformExt.isDesktop);
     final bool shouldPixelate = widget.item.isHidden && settingsHandler.shitDevice;
 
     if (shouldResize || shouldPixelate) {
@@ -212,7 +213,7 @@ class _ThumbnailState extends State<_ThumbnailImage> {
         provider,
         // when in low performance mode - resize hidden images to 10px to simulate blur effect
         width: shouldPixelate ? 10 : thumbWidth?.round(),
-        height: shouldPixelate ? 10 : thumbHeight?.round(),
+        height: shouldPixelate ? 10 : (thumbHeight?.round() ?? (kIsWeb ? WebSupport.maxTextureSize : null)),
         policy: ResizeImagePolicy.fit,
         allowUpscaling: false,
       );
