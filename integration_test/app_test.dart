@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:path_provider/path_provider.dart';
+import 'package:preload_page_view/preload_page_view.dart';
 
 import 'package:lolisnatcher/main.dart' as app;
 import 'package:lolisnatcher/src/data/booru_item.dart';
+import 'package:lolisnatcher/src/data/settings/video_backend_mode.dart';
 import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
 import 'package:lolisnatcher/src/handlers/search_handler.dart';
 import 'package:lolisnatcher/src/handlers/service_handler.dart';
@@ -32,6 +35,7 @@ import 'package:lolisnatcher/src/pages/settings/user_interface_page.dart';
 import 'package:lolisnatcher/src/pages/settings/video_page.dart';
 import 'package:lolisnatcher/src/widgets/image/image_viewer.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
+import 'package:lolisnatcher/src/widgets/video/media_kit_video_player.dart';
 import 'package:lolisnatcher/src/widgets/video/video_viewer.dart';
 
 import 'media.dart';
@@ -40,11 +44,13 @@ import 'media.dart';
 /// `.github/workflows/build-ios.yml`. `integration_test` isn't used because its
 /// plugin would become a part of the app.
 ///
-/// The output is also written to the file in the environment variable
-/// `LS_TEST_LOG`, where a line `SCREENSHOT name` asks for a screenshot.
+/// With `--dart-define=LS_TEST_DIR=...` the output is also written to `test.log`
+/// in this directory of the computer, where a line `SCREENSHOT name` asks for
+/// the file `name.png`.
+const _dir = String.fromEnvironment('LS_TEST_DIR');
+
 void main() {
-  final path = Platform.environment['LS_TEST_LOG'];
-  final log = path == null ? null : File(path);
+  final log = _dir.isEmpty ? null : File('$_dir/test.log');
   runZoned(
     _defineTests,
     zoneSpecification: ZoneSpecification(
@@ -139,7 +145,7 @@ Future<HttpServer> _startSite() async {
 
 extension on WidgetTester {
   /// Unlike `pumpAndSettle` this doesn't wait for animations, which can be endless.
-  Future<void> waitFor(String what, bool Function() condition, {int seconds = 60}) async {
+  Future<void> waitFor(String what, bool Function() condition, {int seconds = 180}) async {
     final watch = Stopwatch()..start();
     while (!condition()) {
       if (watch.elapsed.inSeconds >= seconds) {
@@ -156,7 +162,12 @@ extension on WidgetTester {
     await pump(const Duration(seconds: 1));
     // ignore: avoid_print
     print('SCREENSHOT $name');
-    await pump(const Duration(seconds: 3));
+    if (_dir.isEmpty) return;
+
+    final watch = Stopwatch()..start();
+    while (!File('$_dir/$name.png').existsSync() && watch.elapsed.inSeconds < 60) {
+      await pump(const Duration(milliseconds: 200));
+    }
   }
 
   int shownImages(Finder parent) =>
@@ -185,7 +196,7 @@ void _defineTests() {
     );
 
     app.main();
-    await tester.waitFor('thumbnails', () => tester.shownImages(find.byType(Thumbnail)) >= 6, seconds: 180);
+    await tester.waitFor('thumbnails', () => tester.shownImages(find.byType(Thumbnail)) >= 6, seconds: 600);
     final tab = SearchHandler.instance.currentTab;
     final items = tab.booruHandler.filteredFetched.value;
     expect(items, hasLength(16));
@@ -213,16 +224,20 @@ void _defineTests() {
       await tester.waitFor('item $index', () => current() == items[index]);
     }
 
-    for (final (index, name) in const [(1, 'mp4'), (2, 'webm')]) {
-      await next(index);
+    Future<void> checkVideo(String name) async {
       await tester.waitFor(
         '$name plays',
         () => (video()?.position ?? Duration.zero) > const Duration(milliseconds: 500),
       );
       expect(video()!.size, const Size(320, 180));
       expect(video()!.error, isNull);
-      await tester.screenshot('${index + 2}-$name');
+      await tester.screenshot(name);
     }
+
+    await next(1);
+    await checkVideo('3-mp4');
+    await next(2);
+    await checkVideo('4-webm');
 
     await next(3);
     await tester.waitFor('tall image', () => image().isLoaded.value);
@@ -230,8 +245,34 @@ void _defineTests() {
     expect(image().tiledProviders, hasLength(5));
     await tester.screenshot('5-tall');
 
-    Navigator.of(NavigationHandler.instance.navContext).pop();
-    await tester.waitFor('grid', () => find.byType(ImageViewer).evaluate().isEmpty);
+    Future<void> closeViewer() async {
+      Navigator.of(NavigationHandler.instance.navContext).pop();
+      await tester.waitFor('grid', () => find.byType(PreloadPageView).evaluate().isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await closeViewer();
+
+    // Other video players
+    for (final mode in VideoBackendMode.allowedValues.where((m) => !m.isDefault)) {
+      switch (mode) {
+        case VideoBackendMode.normal:
+          MediaKitVideoPlayer.registerNative();
+        case VideoBackendMode.mpv:
+          MediaKitVideoPlayer.registerWith();
+        case VideoBackendMode.mdk:
+          fvp.registerWith();
+      }
+      SettingsHandler.instance.videoBackendMode = mode;
+      await tester.tap(find.byType(Thumbnail).at(1));
+      await tester.waitFor('video in viewer', () => current() == items[1]);
+      await checkVideo('5-${mode.name}-mp4');
+      if (!mode.isNormal) {
+        await next(2);
+        await checkVideo('5-${mode.name}-webm');
+      }
+      await closeViewer();
+    }
 
     // Slices have to be in the right order
     final tall = File('${(await getTemporaryDirectory()).path}/tall.png');
@@ -301,7 +342,7 @@ void _defineTests() {
     expect(File('${config.path}store.db').existsSync(), isTrue);
     await tester.screenshot('7-end');
     await site.close(force: true);
-  }, timeout: const Timeout(Duration(minutes: 15)));
+  }, timeout: const Timeout(Duration(minutes: 40)));
 
   // ignore: avoid_print
   tearDownAll(() => print('FINISHED'));
