@@ -81,6 +81,8 @@ docker build -t snatcher-web .
 docker run -p 8080:8080 -e LS_WEB_PASSWORD='...' snatcher-web
 ```
 
+If there are compressed copies of a file (`main.dart.js.br` or `main.dart.js.gz` next to `main.dart.js`), the server sends these. The `Dockerfile` creates them.
+
 The server stores nothing, so it doesn't need a volume and can be stopped while nobody uses it. All images and videos pass through it, so look at the price of traffic when choosing a host. Set `PORT` if the host expects another port than 8080.
 
 `.github/workflows/deploy-web.yml` deploys to [Fly.io](https://fly.io) with the settings in `fly.toml`. To use it in a fork, change `app` in `fly.toml` (has to be unique) and the branch in the workflow, and add the repository secrets `FLY_API_TOKEN` (organization access token) and `LS_WEB_PASSWORD`.
@@ -109,6 +111,36 @@ flutter run -d chrome --web-port 8080 --dart-define=LS_WEB_PROXY=http://localhos
 ```
 
 `web/sqlite3.wasm` and `web/sqflite_sw.js` have to match the `sqflite_common_ffi_web` version, after updating it run `dart run sqflite_common_ffi_web:setup --force`.
+
+### iOS
+
+Needs macOS with Xcode 26 and [CocoaPods](https://cocoapods.org), the app runs on iOS 15 and newer:
+
+```bash
+flutter build ios --release --no-codesign
+mkdir -p build/ipa/Payload
+cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+(cd build/ipa && zip -qry LoliSnatcher.ipa Payload)
+```
+
+Without a Mac, let GitHub do it: `.github/workflows/build-ios.yml` builds the `.ipa` and attaches it to the run (`Actions > Build iOS`). To use it in a fork, change the branch in the workflow.
+
+#### Installing
+
+The `.ipa` isn't signed, and iOS only runs signed apps. These tools sign it with your Apple ID while they install it: [SideStore](https://sidestore.io), [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io). With a free Apple ID the signature is valid for 7 days, after that the app has to be refreshed with the same tool. Its data is kept.
+
+#### Data and limitations
+
+Snatched files are in the `Files` app under `On My iPhone > LoliSnatcher > Pictures`, unless another folder is chosen in `Settings > Snatching and caching`. Backups are compatible with the Android and web versions.
+
+Different from Android:
+- Restarting only closes the app, iOS doesn't let it open itself again
+- The volume buttons can't be used for scrolling
+- iOS pauses downloads soon after the app was left
+
+#### Testing
+
+`integration_test/run_ios.sh` starts the app in a simulator with a local site and checks the grid, the viewer, videos, snatching and all settings pages. Screenshots are saved to `build/ios_test`. The workflow runs it, too.
 
 ## Running in Debug Mode
 

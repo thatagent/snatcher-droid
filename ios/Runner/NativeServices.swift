@@ -35,7 +35,7 @@ final class NativeServices: NSObject {
       respond(result) {
         let url = URL(fileURLWithPath: try arguments.string("path"))
         let text = arguments.optionalString("text")
-        try self.share(text == nil ? [url] : [url, text!])
+        return try self.share(text == nil ? [url] : [url, text!])
       }
 
     case "disableSleep":

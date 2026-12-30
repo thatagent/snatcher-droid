@@ -1,0 +1,310 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:lolisnatcher/main.dart' as app;
+import 'package:lolisnatcher/src/data/booru_item.dart';
+import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
+import 'package:lolisnatcher/src/handlers/search_handler.dart';
+import 'package:lolisnatcher/src/handlers/service_handler.dart';
+import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/handlers/snatch_handler.dart';
+import 'package:lolisnatcher/src/handlers/viewer_handler.dart';
+import 'package:lolisnatcher/src/pages/about_page.dart';
+import 'package:lolisnatcher/src/pages/settings/backup_restore_page.dart';
+import 'package:lolisnatcher/src/pages/settings/booru_page.dart';
+import 'package:lolisnatcher/src/pages/settings/database_page.dart';
+import 'package:lolisnatcher/src/pages/settings/gallery_page.dart';
+import 'package:lolisnatcher/src/pages/settings/language_page.dart';
+import 'package:lolisnatcher/src/pages/settings/network_page.dart';
+import 'package:lolisnatcher/src/pages/settings/performance_page.dart';
+import 'package:lolisnatcher/src/pages/settings/privacy_page.dart';
+import 'package:lolisnatcher/src/pages/settings/save_cache_page.dart';
+import 'package:lolisnatcher/src/pages/settings/tags_filters_page.dart';
+import 'package:lolisnatcher/src/pages/settings/theme_page.dart';
+import 'package:lolisnatcher/src/pages/settings/user_interface_page.dart';
+import 'package:lolisnatcher/src/pages/settings/video_page.dart';
+import 'package:lolisnatcher/src/widgets/image/image_viewer.dart';
+import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
+import 'package:lolisnatcher/src/widgets/video/video_viewer.dart';
+
+import 'media.dart';
+
+/// Runs the app on a device or simulator with a local site, see
+/// `.github/workflows/build-ios.yml`. `integration_test` isn't used because its
+/// plugin would become a part of the app.
+///
+/// The output is also written to the file in the environment variable
+/// `LS_TEST_LOG`, where a line `SCREENSHOT name` asks for a screenshot.
+void main() {
+  final path = Platform.environment['LS_TEST_LOG'];
+  final log = path == null ? null : File(path);
+  runZoned(
+    _defineTests,
+    zoneSpecification: ZoneSpecification(
+      print: (self, parent, zone, line) {
+        log?.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+        parent.print(zone, line);
+      },
+    ),
+  );
+}
+
+class _DeviceBinding extends LiveTestWidgetsFlutterBinding {
+  @override
+  bool get overrideHttpClient => false;
+
+  @override
+  bool get registerTestTextInput => false;
+
+  // Otherwise the app has a size of 800x600
+  @override
+  ViewConfiguration createViewConfigurationFor(RenderView renderView) {
+    final view = renderView.flutterView;
+    return TestViewConfiguration.fromView(size: view.physicalSize / view.devicePixelRatio, view: view);
+  }
+}
+
+const _files = ['image.png', 'video.mp4', 'video.webm', 'tall.png'];
+
+Future<HttpServer> _startSite() async {
+  final site = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final base = 'http://127.0.0.1:${site.port}';
+  site.listen((request) async {
+    final response = request.response;
+    if (request.uri.path == '/index.php') {
+      final isPosts = request.uri.queryParameters['s'] == 'post';
+      final isFirstPage = (request.uri.queryParameters['pid'] ?? '0') == '0';
+      final posts = [
+        if (isPosts && isFirstPage)
+          for (int i = 0; i < 16; i++)
+            {
+              'id': i + 1,
+              'md5': '$i'.padLeft(32, '0'),
+              'rating': 's',
+              'score': 0,
+              'tags': 'tag_$i test',
+              'file_url': '$base/$i/${_files[i % _files.length]}',
+              'sample_url': '$base/$i/preview.png',
+              'preview_url': '$base/$i/preview.png',
+              'width': 1000,
+              'height': i % 4 == 3 ? 20000 : 1000,
+              'source': '',
+              'created_at': 'Wed Dec 30 07:33:32 +0100 2026',
+              'has_notes': false,
+              'has_comments': false,
+            }.entries.map((e) => ' ${e.key}="${e.value}"').join(),
+      ];
+      response
+        ..headers.contentType = ContentType('text', 'xml', charset: 'utf-8')
+        ..write(
+          '<?xml version="1.0" encoding="UTF-8"?><posts count="16" offset="0">${posts.map((p) => '<post$p/>').join()}</posts>',
+        );
+      return response.close();
+    }
+
+    final (type, bytes) = switch (request.uri.pathSegments.last) {
+      'preview.png' || 'image.png' => ('image/png', previewPng),
+      'tall.png' => ('image/png', tallPng),
+      'video.mp4' => ('video/mp4', videoMp4),
+      'video.webm' => ('video/webm', videoWebm),
+      _ => ('text/plain', Uint8List(0)),
+    };
+    if (bytes.isEmpty) response.statusCode = HttpStatus.notFound;
+    response.headers
+      ..set(HttpHeaders.contentTypeHeader, type)
+      ..set(HttpHeaders.acceptRangesHeader, 'bytes');
+    final range = RegExp(r'^bytes=(\d+)-(\d*)$').firstMatch(request.headers.value(HttpHeaders.rangeHeader) ?? '');
+    List<int> body = bytes;
+    if (range != null && int.parse(range[1]!) < bytes.length) {
+      final start = int.parse(range[1]!);
+      final last = range[2]!.isEmpty ? bytes.length - 1 : int.parse(range[2]!).clamp(start, bytes.length - 1);
+      body = bytes.sublist(start, last + 1);
+      response
+        ..statusCode = HttpStatus.partialContent
+        ..headers.set(HttpHeaders.contentRangeHeader, 'bytes $start-$last/${bytes.length}');
+    }
+    response.contentLength = body.length;
+    if (request.method != 'HEAD') response.add(body);
+    await response.close();
+  });
+  return site;
+}
+
+extension on WidgetTester {
+  /// Unlike `pumpAndSettle` this doesn't wait for animations, which can be endless.
+  Future<void> waitFor(String what, bool Function() condition, {int seconds = 60}) async {
+    final watch = Stopwatch()..start();
+    while (!condition()) {
+      if (watch.elapsed.inSeconds >= seconds) {
+        await screenshot('timeout');
+        fail('Timeout: $what');
+      }
+      await pump(const Duration(milliseconds: 100));
+    }
+    // ignore: avoid_print
+    print('OK ${watch.elapsedMilliseconds} ms: $what');
+  }
+
+  Future<void> screenshot(String name) async {
+    await pump(const Duration(seconds: 1));
+    // ignore: avoid_print
+    print('SCREENSHOT $name');
+    await pump(const Duration(seconds: 3));
+  }
+
+  int shownImages(Finder parent) =>
+      widgetList<RawImage>(find.descendant(of: parent, matching: find.byType(RawImage)))
+          .where((i) => i.image != null)
+          .length;
+}
+
+void _defineTests() {
+  _DeviceBinding();
+
+  testWidgets('app', (tester) async {
+    final site = await _startSite();
+    final support = await getApplicationSupportDirectory();
+    final config = Directory(await ServiceHandler.getConfigDir());
+    if (Platform.isIOS) expect(config.path, startsWith(support.path));
+    final boorus = await Directory('${config.path}boorus').create(recursive: true);
+    await File('${boorus.path}/Local.json').writeAsString(
+      jsonEncode({
+        'name': 'Local',
+        'type': 'Gelbooru',
+        'faviconURL': 'http://127.0.0.1:${site.port}/preview.png',
+        'baseURL': 'http://127.0.0.1:${site.port}',
+        'defTags': '',
+      }),
+    );
+
+    app.main();
+    await tester.waitFor('thumbnails', () => tester.shownImages(find.byType(Thumbnail)) >= 6, seconds: 180);
+    final tab = SearchHandler.instance.currentTab;
+    final items = tab.booruHandler.filteredFetched.value;
+    expect(items, hasLength(16));
+    await tester.screenshot('1-grid');
+
+    // Viewer
+    await tester.tap(find.byType(Thumbnail).first);
+    BooruItem? current() => ViewerHandler.instance.current.value;
+    ImageViewerState image() => tester.state(
+      find.byWidgetPredicate((w) => w is ImageViewer && w.booruItem == current()).first,
+    );
+    VideoPlayerControllerValue? video() {
+      final viewers = find.byWidgetPredicate((w) => w is VideoViewer && w.booruItem == current());
+      if (viewers.evaluate().isEmpty) return null;
+
+      final value = tester.state<VideoViewerState>(viewers.first).videoController.value?.value;
+      return value == null ? null : (position: value.position, size: value.size, error: value.errorDescription);
+    }
+
+    await tester.waitFor('image in viewer', () => current() == items[0] && image().isLoaded.value);
+    await tester.screenshot('2-image');
+
+    Future<void> next(int index) async {
+      await tester.fling(find.byType(MaterialApp).first, const Offset(-300, 0), 1500);
+      await tester.waitFor('item $index', () => current() == items[index]);
+    }
+
+    for (final (index, name) in const [(1, 'mp4'), (2, 'webm')]) {
+      await next(index);
+      await tester.waitFor(
+        '$name plays',
+        () => (video()?.position ?? Duration.zero) > const Duration(milliseconds: 500),
+      );
+      expect(video()!.size, const Size(320, 180));
+      expect(video()!.error, isNull);
+      await tester.screenshot('${index + 2}-$name');
+    }
+
+    await next(3);
+    await tester.waitFor('tall image', () => image().isLoaded.value);
+    expect(image().isTiled, isTrue);
+    expect(image().tiledProviders, hasLength(5));
+    await tester.screenshot('5-tall');
+
+    Navigator.of(NavigationHandler.instance.navContext).pop();
+    await tester.waitFor('grid', () => find.byType(ImageViewer).evaluate().isEmpty);
+
+    // Slices have to be in the right order
+    final tall = File('${(await getTemporaryDirectory()).path}/tall.png');
+    await tall.writeAsBytes(tallPng);
+    final slices = await ServiceHandler.sliceImage(tall.path, 4096);
+    expect(slices, hasLength(5));
+    for (final (index, slice) in slices!.indexed) {
+      final decoded = await decodeImageFromList(slice);
+      expect(decoded.width, 1000);
+      expect(decoded.height, index < 4 ? 4096 : 20000 - 4 * 4096);
+      final pixel = (await decoded.toByteData())!.buffer.asUint8List(0, 3);
+      final row = index * 4096 ~/ 1000;
+      final expected = [row * 37 % 256, row * 91 % 256, 255 - row * 12];
+      for (int i = 0; i < 3; i++) {
+        expect(pixel[i], closeTo(expected[i], 6), reason: 'slice $index');
+      }
+    }
+
+    // Saving
+    final settings = SettingsHandler.instance;
+    final pictures = Directory(await ServiceHandler.getPicturesDir());
+    SnatchHandler.instance.queue([items[0], items[1]], tab.selectedBooru.value, 0, false);
+    await tester.waitFor('saved', () => items[0].isSnatched.value == true && items[1].isSnatched.value == true);
+    final saved = pictures.listSync().whereType<File>().toList();
+    expect(saved.map((f) => f.lengthSync()).toSet(), {previewPng.length, videoMp4.length});
+    if (Platform.isIOS) {
+      // The part of the app's files which others can open
+      expect(pictures.path, startsWith((await getApplicationDocumentsDirectory()).path));
+    }
+
+    // Database
+    await tab.toggleItemFavourite(4);
+    expect(await settings.dbHandler.getMultipleTrackedValues([items[0], items[4]]), [
+      [true, false],
+      [false, true],
+    ]);
+
+    // Settings
+    for (final page in const [
+      LanguageSettingsPage(),
+      BooruPage(),
+      UserInterfacePage(),
+      ThemePage(),
+      GalleryPage(),
+      VideoSettingsPage(),
+      SaveCachePage(),
+      TagsFiltersPage(),
+      DatabasePage(),
+      BackupRestorePage(),
+      NetworkPage(),
+      PrivacyPage(),
+      PerformancePage(),
+      AboutPage(),
+    ]) {
+      final navigator = Navigator.of(NavigationHandler.instance.navContext);
+      unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => page)));
+      await tester.waitFor('$page', () => find.byWidget(page).evaluate().isNotEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      if (page is SaveCachePage || page is BackupRestorePage) await tester.screenshot('6-$page');
+      navigator.pop();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    // Written when settings are saved
+    expect(await settings.saveSettings(restate: false), isTrue);
+    expect(File('${config.path}settings.json').existsSync(), isTrue);
+    expect(File('${config.path}store.db').existsSync(), isTrue);
+    await tester.screenshot('7-end');
+    await site.close(force: true);
+  }, timeout: const Timeout(Duration(minutes: 15)));
+
+  // ignore: avoid_print
+  tearDownAll(() => print('FINISHED'));
+}
+
+typedef VideoPlayerControllerValue = ({Duration position, Size size, String? error});
