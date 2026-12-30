@@ -796,7 +796,13 @@ class VideoViewerState extends State<VideoViewer> {
       );
     }
 
-    await Future.wait([videoController.value!.initialize()]);
+    try {
+      await Future.wait([videoController.value!.initialize()]);
+    } on PlatformException catch (e) {
+      // Not if it's already shown by [updateVideoState]
+      if (_isCurrentLoad(loadGeneration)) onError(e);
+      return;
+    }
     if (!_isCurrentLoad(loadGeneration)) return;
 
     if (settingsHandler.autoPlayEnabled) {

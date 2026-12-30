@@ -375,6 +375,9 @@ class MediaKitVideoPlayer extends VideoPlayerPlatform {
       streamSubscriptions.add(
         player.stream.error.listen(
           (event) async {
+            // Videos still play, but without sound
+            if (event.startsWith('Could not open/initialize audio device')) return;
+
             await completer.future;
             streamController.addError(
               PlatformException(

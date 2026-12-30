@@ -269,6 +269,7 @@ void _defineTests() {
     Future<void> next(int index) async {
       await tester.flingFrom(tester.screen.center, const Offset(-300, 0), 1500);
       await tester.waitFor('item $index', () => current() == items[index]);
+      await tester.pump(const Duration(seconds: 1));
     }
 
     Future<void> checkVideo(String name) async {
