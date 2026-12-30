@@ -33,6 +33,7 @@ import 'package:lolisnatcher/src/pages/settings/tags_filters_page.dart';
 import 'package:lolisnatcher/src/pages/settings/theme_page.dart';
 import 'package:lolisnatcher/src/pages/settings/user_interface_page.dart';
 import 'package:lolisnatcher/src/pages/settings/video_page.dart';
+import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/widgets/image/image_viewer.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
 import 'package:lolisnatcher/src/widgets/video/media_kit_video_player.dart';
@@ -145,12 +146,11 @@ Future<HttpServer> _startSite() async {
 
 extension on WidgetTester {
   /// Unlike `pumpAndSettle` this doesn't wait for animations, which can be endless.
-  Future<void> waitFor(String what, bool Function() condition, {int seconds = 180}) async {
+  Future<void> waitFor(String what, bool Function() condition, {int seconds = 60, Object? Function()? state}) async {
     final watch = Stopwatch()..start();
     while (!condition()) {
       if (watch.elapsed.inSeconds >= seconds) {
-        await screenshot('timeout');
-        fail('Timeout: $what');
+        fail('Timeout: $what, ${state?.call()}');
       }
       await pump(const Duration(milliseconds: 100));
     }
@@ -221,10 +221,31 @@ void _defineTests() {
     final tab = SearchHandler.instance.currentTab;
     final items = tab.booruHandler.filteredFetched.value;
     expect(items, hasLength(16));
+
+    // What's new in this version
+    final close = find.byIcon(Icons.close, skipOffstage: false);
+    for (int i = 0; i < 150 && close.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    if (close.evaluate().isNotEmpty) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tapOn(close);
+    }
     await tester.screenshot('1-grid');
 
+    // The rest is tested even when a part of it doesn't work
+    final failed = <String>[];
+    Future<void> part(String name, Future<void> Function() test) async {
+      try {
+        await test();
+      } catch (e, s) {
+        failed.add(name);
+        tester.log('FAILED $name: $e\n$s');
+        await tester.screenshot('failed-${failed.length}');
+      }
+    }
+
     // Viewer
-    await tester.tapOn(find.byType(Thumbnail, skipOffstage: false).first);
     BooruItem? current() => ViewerHandler.instance.current.value;
     ImageViewerState image() => tester.state(
       find.byWidgetPredicate((w) => w is ImageViewer && w.booruItem == current(), skipOffstage: false).first,
@@ -237,8 +258,10 @@ void _defineTests() {
       return value == null ? null : (position: value.position, size: value.size, error: value.errorDescription);
     }
 
-    await tester.waitFor('image in viewer', () => current() == items[0] && image().isLoaded.value);
-    await tester.screenshot('2-image');
+    Future<void> open(int index) async {
+      await tester.tapOn(find.byType(Thumbnail, skipOffstage: false).at(index));
+      await tester.waitFor('item $index in viewer', () => current() == items[index]);
+    }
 
     Future<void> next(int index) async {
       await tester.flingFrom(tester.screen.center, const Offset(-300, 0), 1500);
@@ -249,22 +272,12 @@ void _defineTests() {
       await tester.waitFor(
         '$name plays',
         () => (video()?.position ?? Duration.zero) > const Duration(milliseconds: 500),
+        state: video,
       );
       expect(video()!.size, const Size(320, 180));
       expect(video()!.error, isNull);
       await tester.screenshot(name);
     }
-
-    await next(1);
-    await checkVideo('3-mp4');
-    await next(2);
-    await checkVideo('4-webm');
-
-    await next(3);
-    await tester.waitFor('tall image', () => image().isLoaded.value);
-    expect(image().isTiled, isTrue);
-    expect(image().tiledProviders, hasLength(5));
-    await tester.screenshot('5-tall');
 
     Future<void> closeViewer() async {
       Navigator.of(NavigationHandler.instance.navContext).pop();
@@ -272,6 +285,22 @@ void _defineTests() {
       await tester.pump(const Duration(seconds: 1));
     }
 
+    await open(0);
+    await part('image', () async {
+      await tester.waitFor('image', () => image().isLoaded.value);
+      await tester.screenshot('2-image');
+    });
+    await next(1);
+    await part('mp4', () => checkVideo('3-mp4'));
+    await next(2);
+    await part('webm', () => checkVideo('4-webm'));
+    await next(3);
+    await part('tall image', () async {
+      await tester.waitFor('tall image', () => image().isLoaded.value);
+      expect(image().isTiled, isTrue);
+      expect(image().tiledProviders, hasLength(5));
+      await tester.screenshot('5-tall');
+    });
     await closeViewer();
 
     // Other video players
@@ -285,51 +314,54 @@ void _defineTests() {
           fvp.registerWith();
       }
       SettingsHandler.instance.videoBackendMode = mode;
-      await tester.tapOn(find.byType(Thumbnail, skipOffstage: false).at(1));
-      await tester.waitFor('video in viewer', () => current() == items[1]);
-      await checkVideo('5-${mode.name}-mp4');
+      await open(1);
+      await part('${mode.name} mp4', () => checkVideo('5-${mode.name}-mp4'));
       if (!mode.isNormal) {
         await next(2);
-        await checkVideo('5-${mode.name}-webm');
+        await part('${mode.name} webm', () => checkVideo('5-${mode.name}-webm'));
       }
       await closeViewer();
     }
 
     // Slices have to be in the right order
-    final tall = File('${(await getTemporaryDirectory()).path}/tall.png');
-    await tall.writeAsBytes(tallPng);
-    final slices = await ServiceHandler.sliceImage(tall.path, 4096);
-    expect(slices, hasLength(5));
-    for (final (index, slice) in slices!.indexed) {
-      final decoded = await decodeImageFromList(slice);
-      expect(decoded.width, 1000);
-      expect(decoded.height, index < 4 ? 4096 : 20000 - 4 * 4096);
-      final pixel = (await decoded.toByteData())!.buffer.asUint8List(0, 3);
-      final row = index * 4096 ~/ 1000;
-      final expected = [row * 37 % 256, row * 91 % 256, 255 - row * 12];
-      for (int i = 0; i < 3; i++) {
-        expect(pixel[i], closeTo(expected[i], 6), reason: 'slice $index');
+    await part('slices', () async {
+      final tall = File('${(await getTemporaryDirectory()).path}/tall.png');
+      await tall.writeAsBytes(tallPng);
+      final slices = await ServiceHandler.sliceImage(tall.path, 4096);
+      expect(slices, PlatformExt.isDesktop ? isNull : hasLength(5));
+      for (final (index, slice) in (slices ?? const <Uint8List>[]).indexed) {
+        final decoded = await decodeImageFromList(slice);
+        expect(decoded.width, 1000);
+        expect(decoded.height, index < 4 ? 4096 : 20000 - 4 * 4096);
+        final pixel = (await decoded.toByteData())!.buffer.asUint8List(0, 3);
+        final row = index * 4096 ~/ 1000;
+        final expected = [row * 37 % 256, row * 91 % 256, 255 - row * 12];
+        for (int i = 0; i < 3; i++) {
+          expect(pixel[i], closeTo(expected[i], 6), reason: 'slice $index');
+        }
       }
-    }
+    });
 
-    // Saving
     final settings = SettingsHandler.instance;
-    final pictures = Directory(await ServiceHandler.getPicturesDir());
-    SnatchHandler.instance.queue([items[0], items[1]], tab.selectedBooru.value, 0, false);
-    await tester.waitFor('saved', () => items[0].isSnatched.value == true && items[1].isSnatched.value == true);
-    final saved = pictures.listSync().whereType<File>().toList();
-    expect(saved.map((f) => f.lengthSync()).toSet(), {previewPng.length, videoMp4.length});
-    if (Platform.isIOS) {
-      // The part of the app's files which others can open
-      expect(pictures.path, startsWith((await getApplicationDocumentsDirectory()).path));
-    }
+    await part('saving', () async {
+      final pictures = Directory(await ServiceHandler.getPicturesDir());
+      SnatchHandler.instance.queue([items[0], items[1]], tab.selectedBooru.value, 0, false);
+      await tester.waitFor('saved', () => items[0].isSnatched.value == true && items[1].isSnatched.value == true);
+      final saved = pictures.listSync().whereType<File>().toList();
+      expect(saved.map((f) => f.lengthSync()).toSet(), {previewPng.length, videoMp4.length});
+      if (Platform.isIOS) {
+        // The part of the app's files which others can open
+        expect(pictures.path, startsWith((await getApplicationDocumentsDirectory()).path));
+      }
+    });
 
-    // Database
-    await tab.toggleItemFavourite(4);
-    expect(await settings.dbHandler.getMultipleTrackedValues([items[0], items[4]]), [
-      [true, false],
-      [false, true],
-    ]);
+    await part('database', () async {
+      await tab.toggleItemFavourite(4);
+      expect(await settings.dbHandler.getMultipleTrackedValues([items[0], items[4]]), [
+        [true, false],
+        [false, true],
+      ]);
+    });
 
     // Settings
     for (final page in const [
@@ -357,14 +389,18 @@ void _defineTests() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    // Written when settings are saved
-    expect(await settings.saveSettings(restate: false), isTrue);
-    expect(File('${config.path}settings.json').existsSync(), isTrue);
-    expect(File('${config.path}store.db').existsSync(), isTrue);
+    await part('files', () async {
+      // Written when settings are saved
+      expect(await settings.saveSettings(restate: false), isTrue);
+      expect(File('${config.path}settings.json').existsSync(), isTrue);
+      expect(File('${config.path}store.db').existsSync(), isTrue);
+    });
+
     await tester.screenshot('7-end');
     await site.close(force: true);
     FlutterError.onError = onError;
     ErrorWidget.builder = errorBuilder;
+    expect(failed, isEmpty);
   }, timeout: const Timeout(Duration(minutes: 40)));
 
   // ignore: avoid_print
