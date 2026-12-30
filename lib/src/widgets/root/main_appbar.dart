@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:get/get.dart';
@@ -193,7 +194,8 @@ class _MainAppBarState extends State<MainAppBar> {
             : snatcherButton(InnerDrawerDirection.start),
         title: const ActiveTitle(),
         toolbarHeight: MainAppBar.height,
-        flexibleSpace: settingsHandler.shitDevice
+        // On web images are below the canvas, so they aren't blurred. It would only make scrolling slower.
+        flexibleSpace: settingsHandler.shitDevice || kIsWeb
             ? null
             : ClipRect(
                 child: BackdropFilter(

@@ -8,6 +8,8 @@ abstract final class WebSupport {
 
   static Future<void> initialize() => throw _unsupported;
 
+  static Future<void> waitForFirstRequest() => throw _unsupported;
+
   static HttpClientAdapter createHttpClientAdapter() => throw _unsupported;
 
   static String mediaUrl(String url, [Map<String, String> headers = const {}]) => url;

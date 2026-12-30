@@ -41,6 +41,9 @@ void main() {
         case '/cached':
           response.statusCode = HttpStatus.notModified;
           await response.close();
+        case '/image.png' || '/captcha.php':
+          response.headers.contentType = ContentType('image', 'png');
+          await response.close();
         case '/raw':
           final socket = await response.detachSocket(writeHeaders: false);
           socket.write(Uri.decodeComponent(request.uri.query));
@@ -132,6 +135,49 @@ void main() {
       expect((await send('/', headers: {'if-none-match': etag})).status, 304);
       expect((await send('/missing.js')).status, 404);
       expect((await send('/', method: 'POST')).status, 405);
+    });
+
+    test('uses files which were compressed before', () async {
+      final script = File('${build.path}/main.js')..writeAsStringSync('script ' * 100);
+      final gzipped = gzip.encode(script.readAsBytesSync());
+      File('${script.path}.gz').writeAsBytesSync(gzipped);
+      File('${script.path}.br').writeAsStringSync('brotli');
+      client.autoUncompress = false;
+      await start();
+
+      Future<(HttpHeaders, List<int>)> load(String accepted, [String method = 'GET']) async {
+        final request = await client.open(method, '127.0.0.1', server.port, '/main.js');
+        request.headers.set('accept-encoding', accepted);
+        final response = await request.close();
+        expect(response.statusCode, 200);
+        expect(response.headers.value('vary'), contains('accept-encoding'));
+        return (response.headers, [for (final chunk in await response.toList()) ...chunk]);
+      }
+
+      final (brotli, brotliBody) = await load('gzip, deflate, br, zstd');
+      expect(brotli.value('content-encoding'), 'br');
+      expect(brotli.contentLength, 6);
+      expect(brotli.contentType?.mimeType, 'text/javascript');
+      expect(utf8.decode(brotliBody), 'brotli');
+
+      final (head, headBody) = await load('br', 'HEAD');
+      expect(head.contentLength, 6);
+      expect(headBody, isEmpty);
+
+      final (compressed, compressedBody) = await load('gzip');
+      expect(compressed.value('content-encoding'), 'gzip');
+      expect(compressedBody, gzipped);
+
+      final (plain, plainBody) = await load('identity');
+      expect(plain.value('content-encoding'), isNull);
+      expect(utf8.decode(plainBody), 'script ' * 100);
+
+      // Another build with the same content
+      final etag = plain.value('etag')!;
+      script.setLastModifiedSync(DateTime(2020));
+      expect((await send('/main.js', headers: {'if-none-match': etag})).status, 304);
+      File('${script.path}.gz').writeAsBytesSync(gzip.encode(utf8.encode('changed')));
+      expect((await send('/main.js', headers: {'if-none-match': etag, 'accept-encoding': 'br'})).status, 200);
     });
 
     test('nothing outside of the build is reachable', () async {
@@ -248,6 +294,16 @@ void main() {
       );
       expect((fileName.status, fileName.body), (200, 'image'));
       expect(fileName.headers['content-disposition'], isNull);
+    });
+
+    test('only files of posts are kept without asking again', () async {
+      await start(allowPrivate: true);
+      Future<String?> cacheControl(String path) async => (await proxy(siteUrl(path))).headers.value('cache-control');
+
+      expect(await cacheControl('/image.png?1'), 'private, max-age=86400');
+      expect(await cacheControl('/captcha.php'), 'no-cache');
+      expect(await cacheControl('/missing.png'), 'no-cache');
+      expect(await cacheControl('/echo'), 'no-cache');
     });
 
     test('responses can not affect the origin of the page', () async {

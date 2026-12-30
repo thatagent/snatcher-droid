@@ -31,6 +31,8 @@ abstract final class WebSupport {
   /// Has to complete before anything touches files, the database or network.
   static Future<void> initialize() async {
     databaseFactory = databaseFactoryFfiWeb;
+    // Starts its worker, which takes a while, already now
+    unawaited(databaseFactory.databaseExists('store.db').then((_) {}, onError: (_) {}));
     final gateway = _findGateway();
     await _initializeFiles();
     _gateway = await gateway;
@@ -93,6 +95,10 @@ abstract final class WebSupport {
     }
     return null;
   }
+
+  /// Waits a moment for the first request, which would otherwise be sent after building the next page.
+  static Future<void> waitForFirstRequest() =>
+      GatewayHttpAdapter.firstRequest.timeout(const Duration(milliseconds: 250), onTimeout: () {});
 
   static HttpClientAdapter createHttpClientAdapter() => GatewayHttpAdapter(_gateway);
 

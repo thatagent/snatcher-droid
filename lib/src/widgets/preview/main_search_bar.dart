@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:fading_edge_scrollview/fading_edge_scrollview.dart';
@@ -226,7 +227,7 @@ class _MainSearchBarState extends State<MainSearchBar> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
-        enabled: !settingsHandler.shitDevice,
+        enabled: !settingsHandler.shitDevice && !kIsWeb,
         filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Material(
           color: context.theme.colorScheme.surface.withValues(alpha: 0.5),

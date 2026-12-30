@@ -247,6 +247,7 @@ class _DebugPageState extends State<DebugPage> {
                           ElevatedButton(
                             onPressed: () async {
                               if (sessionStrController.text.isNotEmpty) {
+                                if (kIsWeb) await LocaleSettings.instance.loadAllLocales();
                                 SearchHandler.instance.replaceTabs(sessionStrController.text);
 
                                 FlashElements.showSnackbar(

@@ -359,9 +359,12 @@ class WebServer {
     }
 
     // File names don't change between builds, so browsers have to revalidate.
-    final etag = '"${stat.modified.millisecondsSinceEpoch.toRadixString(16)}-${stat.size.toRadixString(16)}"';
+    final etag =
+        _checksum(File('${file.path}.gz')) ??
+        '"${stat.modified.millisecondsSinceEpoch.toRadixString(16)}-${stat.size.toRadixString(16)}"';
     response.headers
-      ..set(HttpHeaders.etagHeader, etag)
+      ..set(HttpHeaders.etagHeader, 'W/$etag')
+      ..set(HttpHeaders.varyHeader, HttpHeaders.acceptEncodingHeader)
       ..set(HttpHeaders.cacheControlHeader, 'no-cache')
       ..set('x-content-type-options', 'nosniff')
       ..set('x-frame-options', 'SAMEORIGIN')
@@ -373,12 +376,49 @@ class WebServer {
 
     final contentType = _contentTypes[p.extension(file.path).toLowerCase()] ?? 'application/octet-stream';
     response.headers.set(HttpHeaders.contentTypeHeader, contentType);
+
+    // Compressed when the image was built, which is smaller and faster than doing it for each request.
+    final accepted = {
+      for (final value in request.headers[HttpHeaders.acceptEncodingHeader] ?? const <String>[])
+        for (final encoding in value.split(',')) encoding.trim().toLowerCase(),
+    };
+    for (final (encoding, extension) in const [('br', '.br'), ('gzip', '.gz')]) {
+      if (!accepted.contains(encoding)) continue;
+
+      final compressed = File('${file.path}$extension');
+      final length = compressed.existsSync() ? compressed.lengthSync() : 0;
+      if (length == 0) continue;
+
+      response
+        ..headers.set(HttpHeaders.contentEncodingHeader, encoding)
+        ..contentLength = length;
+      if (request.method != 'HEAD') await response.addStream(compressed.openRead());
+      return response.close();
+    }
+
     if (request.method == 'HEAD') {
       response.contentLength = stat.size;
       return response.close();
     }
     await response.addStream(file.openRead());
     await response.close();
+  }
+
+  /// The checksum and size of the content, which are at the end of [compressed].
+  /// Unlike the date of a file, they stay the same if a new build didn't change it.
+  static String? _checksum(File compressed) {
+    if (!compressed.existsSync()) return null;
+
+    final file = compressed.openSync();
+    try {
+      final length = file.lengthSync();
+      if (length < 18) return null;
+
+      file.setPositionSync(length - 8);
+      return '"${file.readSync(8).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join()}"';
+    } finally {
+      file.closeSync();
+    }
   }
 
   static Future<void> _sendError(HttpResponse response, int status, String message) async {
@@ -702,6 +742,16 @@ class Gateway {
     return headers;
   }
 
+  static final _mediaFile = RegExp(r'\.(avif|gif|jpe?g|jxl|m4v|mov|mp4|png|webm|webp)$', caseSensitive: false);
+
+  /// Files of posts never change. Other images, like captchas, can.
+  static bool _isMediaFile(HttpClientResponse upstream, Uri uri) {
+    final type = upstream.headers.contentType?.primaryType;
+    return (upstream.statusCode == HttpStatus.ok || upstream.statusCode == HttpStatus.partialContent) &&
+        (type == 'image' || type == 'video') &&
+        _mediaFile.hasMatch(uri.path);
+  }
+
   static Uri _parseTarget(String target) {
     final uri = Uri.tryParse(target);
     if (uri == null || uri.host.isEmpty || !(uri.isScheme('http') || uri.isScheme('https'))) {
@@ -747,7 +797,10 @@ class Gateway {
     if (upstream.headers[HttpHeaders.cacheControlHeader] == null &&
         upstream.headers[HttpHeaders.expiresHeader] == null) {
       // Without it browsers guess how long to keep the response.
-      response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+      response.headers.set(
+        HttpHeaders.cacheControlHeader,
+        _isMediaFile(upstream, uri) ? 'private, max-age=86400' : 'no-cache',
+      );
     }
     response.headers
       ..set(GatewayProtocol.finalUrlHeader, '$uri')

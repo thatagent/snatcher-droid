@@ -11,6 +11,10 @@ import 'package:lolisnatcher/src/services/web/gateway_protocol.dart';
 class GatewayHttpAdapter implements HttpClientAdapter {
   GatewayHttpAdapter(this.gateway);
 
+  /// Completes when a request was sent for the first time.
+  static Future<void> get firstRequest => _firstRequest.future;
+  static final _firstRequest = Completer<void>();
+
   final Uri? gateway;
   final BrowserHttpClientAdapter _browser = BrowserHttpClientAdapter(enableCORSWarning: false);
 
@@ -84,11 +88,13 @@ class GatewayHttpAdapter implements HttpClientAdapter {
 
     try {
       restartTimer();
-      final response = await _browser.fetch(
+      final result = _browser.fetch(
         request,
         requestStream,
         Future.any([stalled.future, ?cancelFuture]),
       );
+      if (!_firstRequest.isCompleted) _firstRequest.complete();
+      final response = await result;
       return gateway == null ? response : await _unwrap(options, response);
     } on DioException {
       if (stalled.isCompleted) {

@@ -36,6 +36,7 @@ import 'package:lolisnatcher/src/pages/lockscreen_page.dart';
 import 'package:lolisnatcher/src/pages/mobile_home_page.dart';
 import 'package:lolisnatcher/src/pages/settings/booru_edit_page.dart';
 import 'package:lolisnatcher/src/pages/settings/language_page.dart';
+import 'package:lolisnatcher/src/services/fonts.dart';
 import 'package:lolisnatcher/src/services/image_writer.dart';
 import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
@@ -85,7 +86,10 @@ void main() async {
   LocalAuthHandler.register();
 
   // load all locales data to enable loading any entry from any language (i.e. for handleFavDlsNameChange check or flags in About page)
-  unawaited(LocaleSettings.instance.loadAllLocales());
+  // on web they would have to be downloaded, so they are loaded where they are needed
+  if (!kIsWeb) {
+    unawaited(LocaleSettings.instance.loadAllLocales());
+  }
 
   await ServiceHandler.setSystemUiVisibility(true);
 
@@ -127,6 +131,9 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
       await tagHandler.initialize();
       settingsHandler.postInitMessage.value = loc.init.restoringTabs;
       await searchHandler.restoreTabs();
+      if (kIsWeb && searchHandler.currentTabOrNull?.selectedBooru.value.type?.isFavouritesOrDownloads == false) {
+        await WebSupport.waitForFirstRequest();
+      }
     });
 
     settingsHandler.isDebug.addListener(devOverlayListener);
@@ -238,6 +245,8 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
         final bool useDynamicColor = settingsHandler.useDynamicColor.value;
         final bool isAmoled = settingsHandler.isAmoled.value;
         final String fontFamily = settingsHandler.fontFamily.value;
+        // Settings can change without opening their page, i.e. when they are restored
+        if (fontFamily != Fonts.system && !Fonts.isLoaded) unawaited(Fonts.load());
 
         final ThemeHandler themeHandler = ThemeHandler(
           theme: theme,

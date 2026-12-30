@@ -95,6 +95,10 @@
 
 The app can also run in a browser if you host it yourself, see [BUILDING.md](.github/BUILDING.md#web).
 
+### iOS
+
+There is no version in the App Store, but the app can be built as an `.ipa` file and installed with SideStore, AltStore or Sideloadly, see [BUILDING.md](.github/BUILDING.md#ios).
+
 ## Building from Source
 
 See [BUILDING.md](.github/BUILDING.md) for instructions.

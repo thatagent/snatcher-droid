@@ -1,5 +1,6 @@
 // ignore_for_file: prefer_asserts_with_message
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -106,6 +107,10 @@ class InnerDrawerState extends State<InnerDrawer> with SingleTickerProviderState
   final GlobalKey _drawerKey = GlobalKey(debugLabel: 'InnerDrawer');
   bool _previouslyOpened = false;
 
+  /// The drawers are hidden at first, so they don't have to delay the first frame.
+  bool _areDrawersNeeded = false;
+  Timer? _drawersTimer;
+
   @override
   void initState() {
     super.initState();
@@ -122,6 +127,10 @@ class InnerDrawerState extends State<InnerDrawer> with SingleTickerProviderState
           ..addStatusListener(_animationStatusChanged);
 
     _animationChanged();
+
+    _drawersTimer = Timer(const Duration(seconds: 3), () {
+      if (!_areDrawersNeeded) setState(() => _areDrawersNeeded = true);
+    });
   }
 
   @override
@@ -156,6 +165,7 @@ class InnerDrawerState extends State<InnerDrawer> with SingleTickerProviderState
   @override
   void dispose() {
     _historyEntry?.remove();
+    _drawersTimer?.cancel();
     _controller.dispose();
     _focusScopeNode.dispose();
     super.dispose();
@@ -402,11 +412,13 @@ class InnerDrawerState extends State<InnerDrawer> with SingleTickerProviderState
                     return AnimatedBuilder(
                       animation: _controller,
                       builder: (context, _) {
+                        if (_controller.value < 1) _areDrawersNeeded = true;
+
                         Widget child = IndexedStack(
                           index: position.isStart ? 0 : 1,
                           children: [
-                            _leftChild ?? const SizedBox.shrink(),
-                            _rightChild ?? const SizedBox.shrink(),
+                            for (final drawer in [_leftChild, _rightChild])
+                              (_areDrawersNeeded ? drawer : null) ?? const SizedBox.shrink(),
                           ],
                         );
                         child = SizedBox(

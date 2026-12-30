@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:lolisnatcher/src/services/fonts.dart';
 import 'package:lolisnatcher/src/services/web/web_support.dart';
 import 'package:lolisnatcher/src/utils/platform/platform.dart';
 import 'package:lolisnatcher/src/widgets/common/cancel_button.dart';
@@ -138,13 +138,7 @@ class _ThemePageState extends State<ThemePage> {
   }
 
   TextStyle? _getFontStyle(String font) {
-    if (font == 'System') return null;
-
-    try {
-      return GoogleFonts.getFont(font);
-    } catch (_) {
-      return null;
-    }
+    return Fonts.style(font);
   }
 
   Future<void> _showFontPicker() async {
@@ -161,6 +155,9 @@ class _ThemePageState extends State<ThemePage> {
       'Ubuntu',
       'Merriweather',
     ];
+
+    await Fonts.load();
+    if (!mounted) return;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -696,16 +693,7 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
       return context.isDark ? ThemeData.dark().textTheme.bodyMedium : ThemeData.light().textTheme.bodyMedium;
     }
 
-    // First check if it's in the default fonts
-    final defaultStyle = widget.getFontStyle(font);
-    if (defaultStyle != null) return defaultStyle;
-
-    // Extended fonts
-    try {
-      return GoogleFonts.getFont(font);
-    } catch (_) {
-      return defaultStyle;
-    }
+    return widget.getFontStyle(font);
   }
 
   @override
@@ -903,18 +891,11 @@ class _CustomFontDialogState extends State<_CustomFontDialog> {
       return;
     }
 
-    try {
-      final style = GoogleFonts.getFont(fontName);
-      setState(() {
-        _previewStyle = style;
-        _fontError = false;
-      });
-    } catch (_) {
-      setState(() {
-        _previewStyle = null;
-        _fontError = true;
-      });
-    }
+    final style = Fonts.style(fontName);
+    setState(() {
+      _previewStyle = style;
+      _fontError = style == null;
+    });
   }
 
   @override

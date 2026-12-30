@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_html/flutter_html.dart';
@@ -194,7 +195,7 @@ class _WaterfallErrorButtonsState extends State<WaterfallErrorButtons> {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: BackdropFilter(
-                    enabled: !settingsHandler.shitDevice,
+                    enabled: !settingsHandler.shitDevice && !kIsWeb,
                     filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -236,7 +237,7 @@ class _WaterfallErrorButtonsState extends State<WaterfallErrorButtons> {
                       ),
                     ),
                     child: BackdropFilter(
-                      enabled: !settingsHandler.shitDevice,
+                      enabled: !settingsHandler.shitDevice && !kIsWeb,
                       filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                       child: Material(
                         color: Colors.transparent,

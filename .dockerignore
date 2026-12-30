@@ -12,5 +12,7 @@ build
 config
 fastlane
 fly.toml
+integration_test
+ios
 linux
 test

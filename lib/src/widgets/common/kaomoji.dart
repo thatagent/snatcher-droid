@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 export 'package:lolisnatcher/src/widgets/common/kaomoji_data.dart';
 
+import 'package:lolisnatcher/src/services/fonts.dart';
 import 'package:lolisnatcher/src/widgets/common/kaomoji_data.dart';
 
 // TODO move to package?
@@ -243,7 +243,7 @@ class _KaomojiState extends State<Kaomoji> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final usedStyle = (widget.style ?? Theme.of(context).textTheme.bodyLarge)?.copyWith(
-      fontFamily: GoogleFonts.notoSans().fontFamily,
+      fontFamily: Fonts.notoSans,
     );
 
     final text = ' $_kaomoji ';

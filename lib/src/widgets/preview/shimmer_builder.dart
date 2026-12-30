@@ -76,13 +76,7 @@ class ShimmerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ShimmerLoading(
       isLoading: isLoading,
-      child:
-          child ??
-          Container(
-            width: double.maxFinite,
-            height: double.maxFinite,
-            color: Theme.of(context).colorScheme.surface,
-          ),
+      child: child,
     );
   }
 }
@@ -246,12 +240,14 @@ class _SlidingGradientTransform extends GradientTransform {
 class ShimmerLoading extends StatefulWidget {
   const ShimmerLoading({
     required this.isLoading,
-    required this.child,
+    this.child,
     super.key,
   });
 
   final bool isLoading;
-  final Widget child;
+
+  /// Fills the available space without it.
+  final Widget? child;
 
   @override
   State<ShimmerLoading> createState() => _ShimmerLoadingState();
@@ -313,6 +309,17 @@ class _ShimmerLoadingState extends State<ShimmerLoading> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.child == null) {
+      return CustomPaint(
+        painter: _ShimmerPainter(
+          state: this,
+          color: Theme.of(context).colorScheme.surface,
+          repaint: _shimmerUpdateIndex,
+        ),
+        size: Size.infinite,
+      );
+    }
+
     return ValueListenableBuilder<int>(
       valueListenable: _shimmerUpdateIndex,
       builder: (context, _, child) {
@@ -325,25 +332,41 @@ class _ShimmerLoadingState extends State<ShimmerLoading> {
 
         return ShaderMask(
           blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            final shimmerSize = _shimmerState!.size;
-            final gradient = _shimmerState!.gradient;
-            final offsetWithinShimmer = _shimmerState!.getDescendantOffset(
-              descendant: renderObj as RenderBox,
-            );
-            return gradient.createShader(
-              Rect.fromLTWH(
-                -offsetWithinShimmer.dx,
-                -offsetWithinShimmer.dy,
-                shimmerSize.width,
-                shimmerSize.height,
-              ),
-            );
-          },
+          shaderCallback: (_) => _createShader(renderObj as RenderBox),
           child: child,
         );
       },
       child: widget.child,
     );
   }
+
+  Shader _createShader(RenderBox box) {
+    final offset = _shimmerState!.getDescendantOffset(descendant: box);
+    return _shimmerState!.gradient.createShader(-offset & _shimmerState!.size);
+  }
+}
+
+/// Looks like [ShaderMask] with a filled rectangle, but doesn't need a layer for each one of them.
+class _ShimmerPainter extends CustomPainter {
+  _ShimmerPainter({
+    required this.state,
+    required this.color,
+    super.repaint,
+  });
+
+  final _ShimmerLoadingState state;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = state.mounted ? state.context.findRenderObject() : null;
+    final paint = Paint()..color = color;
+    if (box is RenderBox && box.attached && (state._shimmerState?.isSized ?? false)) {
+      paint.shader = state._createShader(box);
+    }
+    canvas.drawRect(Offset.zero & size, paint);
+  }
+
+  @override
+  bool shouldRepaint(_ShimmerPainter oldDelegate) => color != oldDelegate.color || state != oldDelegate.state;
 }

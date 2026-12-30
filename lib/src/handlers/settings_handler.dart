@@ -42,6 +42,7 @@ import 'package:lolisnatcher/src/handlers/search_handler.dart';
 import 'package:lolisnatcher/src/handlers/secure_storage_handler.dart';
 import 'package:lolisnatcher/src/handlers/service_handler.dart';
 import 'package:lolisnatcher/src/pages/settings/language_page.dart';
+import 'package:lolisnatcher/src/services/fonts.dart';
 import 'package:lolisnatcher/src/services/get_perms.dart';
 import 'package:lolisnatcher/src/services/saf_file_cache.dart';
 import 'package:lolisnatcher/src/utils/clipboard.dart';
@@ -2389,6 +2390,7 @@ class SettingsHandler {
       await loadSettings();
       await Logger.setLogcatCaptureEnabled(captureLogcat);
       await setLocale(locale.value);
+      if (fontFamily.value != Fonts.system) await Fonts.load();
     } catch (e, s) {
       Logger.Inst().log(
         e.toString(),

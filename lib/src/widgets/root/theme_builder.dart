@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:lolisnatcher/src/data/theme_item.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/handlers/theme_handler.dart';
+import 'package:lolisnatcher/src/services/fonts.dart';
 
 class ThemeBuilder extends StatelessWidget {
   const ThemeBuilder({
@@ -19,6 +20,8 @@ class ThemeBuilder extends StatelessWidget {
     final SettingsHandler settingsHandler = SettingsHandler.instance;
 
     return Obx(() {
+      // Update when the font is available
+      Fonts.isLoaded;
       final ThemeItem theme = settingsHandler.theme.value.name == 'Custom'
           ? ThemeItem(
               name: 'Custom',

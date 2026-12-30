@@ -2,11 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 
 import 'package:lolisnatcher/src/data/theme_item.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/services/fonts.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/widgets/root/predictive_back_transition.dart';
 
@@ -176,17 +176,8 @@ class ThemeHandler {
   TextTheme textTheme() {
     final baseTheme = isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
 
-    if (fontFamily == 'System') {
-      return baseTheme;
-    }
-
-    try {
-      return baseTheme.apply(
-        fontFamily: GoogleFonts.getFont(fontFamily).fontFamily,
-      );
-    } catch (_) {
-      return baseTheme;
-    }
+    final font = Fonts.style(fontFamily)?.fontFamily;
+    return font == null ? baseTheme : baseTheme.apply(fontFamily: font);
   }
 
   TextSelectionThemeData textSelectionTheme(ColorScheme colorScheme) => TextSelectionThemeData(

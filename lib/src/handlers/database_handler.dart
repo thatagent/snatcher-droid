@@ -67,67 +67,66 @@ class DBHandler {
   }
 
   Future<bool> updateTable() async {
-    await db?.execute(
-      'CREATE TABLE IF NOT EXISTS BooruItem '
-      '(id INTEGER PRIMARY KEY, '
-      'thumbnailURL TEXT, '
-      'sampleURL TEXT, '
-      'fileURL TEXT, '
-      'postURL TEXT, '
-      'mediaType TEXT, '
-      'isSnatched INTEGER, '
-      'isFavourite INTEGER '
-      ')',
-    );
-    await db?.execute(
-      'CREATE TABLE IF NOT EXISTS Tag ( '
-      'id INTEGER PRIMARY KEY, '
-      'name TEXT '
-      'tagType TEXT '
-      'updatedAt INTEGER '
-      ')',
-    );
-    await db?.execute(
-      'CREATE TABLE IF NOT EXISTS ImageTag ( '
-      'tagID INTEGER, '
-      'booruItemID INTEGER '
-      ')',
-    );
-    await db?.execute(
-      'CREATE TABLE IF NOT EXISTS SearchHistory ( '
-      'id INTEGER PRIMARY KEY, '
-      'booruType TEXT, '
-      'booruName TEXT, '
-      'searchText TEXT, '
-      'isFavourite INTEGER, '
-      'timestamp TEXT DEFAULT CURRENT_TIMESTAMP '
-      ')',
-    );
-    await db?.execute(
-      'CREATE TABLE IF NOT EXISTS TabRestore ( '
-      'id INTEGER PRIMARY KEY, '
-      'restore TEXT '
-      ')',
-    );
-    await db?.execute(
-      'CREATE TABLE IF NOT EXISTS PinnedTag ( '
-      'id INTEGER PRIMARY KEY, '
-      'tagName TEXT NOT NULL, '
-      'booruType TEXT, '
-      'booruName TEXT, '
-      'pinnedAt INTEGER NOT NULL, '
-      'sortOrder INTEGER DEFAULT 0, '
-      'label TEXT '
-      ')',
-    );
+    await _executeAll([
+      '''
+      CREATE TABLE IF NOT EXISTS BooruItem (
+        id INTEGER PRIMARY KEY,
+        thumbnailURL TEXT,
+        sampleURL TEXT,
+        fileURL TEXT,
+        postURL TEXT,
+        mediaType TEXT,
+        isSnatched INTEGER,
+        isFavourite INTEGER
+      )''',
+      '''
+      CREATE TABLE IF NOT EXISTS Tag (
+        id INTEGER PRIMARY KEY,
+        name TEXT tagType TEXT updatedAt INTEGER
+      )''',
+      '''
+      CREATE TABLE IF NOT EXISTS ImageTag (
+        tagID INTEGER,
+        booruItemID INTEGER
+      )''',
+      '''
+      CREATE TABLE IF NOT EXISTS SearchHistory (
+        id INTEGER PRIMARY KEY,
+        booruType TEXT,
+        booruName TEXT,
+        searchText TEXT,
+        isFavourite INTEGER,
+        timestamp TEXT DEFAULT CURRENT_TIMESTAMP
+      )''',
+      '''
+      CREATE TABLE IF NOT EXISTS TabRestore (
+        id INTEGER PRIMARY KEY,
+        restore TEXT
+      )''',
+      '''
+      CREATE TABLE IF NOT EXISTS PinnedTag (
+        id INTEGER PRIMARY KEY,
+        tagName TEXT NOT NULL,
+        booruType TEXT,
+        booruName TEXT,
+        pinnedAt INTEGER NOT NULL,
+        sortOrder INTEGER DEFAULT 0,
+        label TEXT
+      )''',
+    ]);
     try {
-      if (!await columnExists('SearchHistory', 'isFavourite')) {
+      final columns = await db?.rawQuery(
+        "SELECT 'SearchHistory.' || name AS name FROM pragma_table_info('SearchHistory') "
+        "UNION ALL SELECT 'Tag.' || name FROM pragma_table_info('Tag')",
+      );
+      final names = {...?columns?.map((column) => column['name'])};
+      if (!names.contains('SearchHistory.isFavourite')) {
         await db?.execute('ALTER TABLE SearchHistory ADD COLUMN isFavourite INTEGER;');
       }
-      if (!await columnExists('Tag', 'tagType')) {
+      if (!names.contains('Tag.tagType')) {
         await db?.execute('ALTER TABLE Tag ADD COLUMN tagType TEXT;');
       }
-      if (!await columnExists('Tag', 'updatedAt')) {
+      if (!names.contains('Tag.updatedAt')) {
         await db?.execute('ALTER TABLE Tag ADD COLUMN updatedAt INTEGER;');
       }
     } catch (e, s) {
@@ -142,35 +141,36 @@ class DBHandler {
     return true;
   }
 
-  Future<bool> columnExists(String tableName, String columnName) async {
-    final List<Map<String, Object?>>? result = await db?.rawQuery(
-      "SELECT COUNT(*) AS count FROM pragma_table_info('$tableName') WHERE name='$columnName'",
-    );
-    if (result != null && result.isNotEmpty) {
-      if ((result[0]['count'] ?? 0) == 1) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   Future<bool> createIndexes() async {
-    await db?.execute('CREATE INDEX IF NOT EXISTS ImageTag_tagID_index ON ImageTag (tagID);');
-    await db?.execute('CREATE INDEX IF NOT EXISTS ImageTag_booruItemID_index ON ImageTag (booruItemID);');
+    await _executeAll([
+      'CREATE INDEX IF NOT EXISTS ImageTag_tagID_index ON ImageTag (tagID);',
+      'CREATE INDEX IF NOT EXISTS ImageTag_booruItemID_index ON ImageTag (booruItemID);',
+    ]);
     return true;
   }
 
   Future<bool> dropIndexes() async {
-    await db?.execute('DROP INDEX IF EXISTS ImageTag_tagID_index;');
-    await db?.execute('DROP INDEX IF EXISTS ImageTag_booruItemID_index;');
-    await db?.execute('DROP INDEX IF EXISTS BooruItem_isSnatched_index;');
-    await db?.execute('DROP INDEX IF EXISTS BooruItem_isFavourite_index;');
-    await db?.execute('DROP INDEX IF EXISTS BooruItem_fileURL_index;');
-    await db?.execute('DROP INDEX IF EXISTS BooruItem_id_index;');
-    await db?.execute('DROP INDEX IF EXISTS BooruItem_fileURL_isFavourite_isSnatched_index;');
-    await db?.execute('DROP INDEX IF EXISTS Tag_name_index;');
-    await db?.execute('DROP INDEX IF EXISTS Tag_id_index;');
+    await _executeAll([
+      'DROP INDEX IF EXISTS ImageTag_tagID_index;',
+      'DROP INDEX IF EXISTS ImageTag_booruItemID_index;',
+      'DROP INDEX IF EXISTS BooruItem_isSnatched_index;',
+      'DROP INDEX IF EXISTS BooruItem_isFavourite_index;',
+      'DROP INDEX IF EXISTS BooruItem_fileURL_index;',
+      'DROP INDEX IF EXISTS BooruItem_id_index;',
+      'DROP INDEX IF EXISTS BooruItem_fileURL_isFavourite_isSnatched_index;',
+      'DROP INDEX IF EXISTS Tag_name_index;',
+      'DROP INDEX IF EXISTS Tag_id_index;',
+    ]);
     return true;
+  }
+
+  /// Separate calls would wait for the thread of the database each time, which adds up when the app starts.
+  Future<void> _executeAll(List<String> statements) async {
+    final batch = db?.batch();
+    for (final statement in statements) {
+      batch?.execute(statement);
+    }
+    await batch?.apply(noResult: true);
   }
 
   /// Inserts a new booruItem or updates the isSnatched and isFavourite values of an existing BooruItem in the database

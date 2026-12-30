@@ -7,8 +7,9 @@ primary_region = 'fra'
 [http_service]
   internal_port = 8080
   force_https = true
-  # Only costs traffic and a few cents of storage while nobody uses it
-  auto_stop_machines = 'stop'
+  # Only costs traffic and a few cents of storage while nobody uses it,
+  # and continues within a fraction of a second. A stopped one has to start again.
+  auto_stop_machines = 'suspend'
   auto_start_machines = true
   min_machines_running = 0
 

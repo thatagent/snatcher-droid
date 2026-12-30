@@ -901,6 +901,13 @@ class SearchHandler {
     final List<TabBackup> brokenItems = [];
     int newSelectedIndex = 0;
     final List<TabBackup> tabBackups = result != null ? await compute(TabBackup.fromJsonList, result) : [];
+    if (kIsWeb) {
+      final names = {for (final booru in settingsHandler.booruList) booru.name};
+      if (tabBackups.any((t) => !names.contains(t.booru) || !names.containsAll(t.secondaryBoorus))) {
+        // see handleFavDlsNameChange
+        await LocaleSettings.instance.loadAllLocales();
+      }
+    }
     for (final tabBackup in tabBackups) {
       try {
         final newTab = parseTabFromBackup(tabBackup);
@@ -1140,6 +1147,7 @@ class SearchHandler {
       if (result == null || result.startsWith('[')) {
         await restoreTabsNew(result);
       } else {
+        if (kIsWeb) await LocaleSettings.instance.loadAllLocales();
         // ignore: deprecated_member_use_from_same_package
         await restoreTabsLegacy(result);
       }
