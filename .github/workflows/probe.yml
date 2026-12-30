@@ -18,18 +18,11 @@ jobs:
       APP: snatcher-droid-q9l8
     steps:
       - run: curl -fsSL https://fly.io/install.sh | sh -s 0.5.44 && echo "$HOME/.fly/bin" >> "$GITHUB_PATH"
-      # These logs are public: only count known messages, nothing which could contain a URL
+      # These logs are public: cut everything which could contain a URL
       - name: Errors in the app's logs
         run: |
-          flyctl logs --app "$APP" --no-tail > logs.txt 2> /dev/null || true
-          wc -l < logs.txt
-          grep -oE 'Request failed: [A-Za-z ]+(: [A-Za-z ]+)?|\[P[A-Z][0-9]+\] [a-z ]+|error\.message="?[a-zA-Z ]+|connection (closed|reset|refused)[a-z ]*|[Oo]ut of memory|exited with code[^,]*|web_server\.dart:[0-9]+|_http/[a-z_]+\.dart:[0-9]+|package:[a-z_]+/[a-z_/]+\.dart:[0-9]+' logs.txt | sort | uniq -c | sort -rn | head -40
-      - name: Image hosts
-        run: |
-          jar=$(mktemp); base="https://$APP.fly.dev"
-          curl -s -o /dev/null -c "$jar" --data-urlencode "password=$LS_WEB_PASSWORD" "$base/"
-          for host in api-cdn wimg us api-cdn-mp4; do for path in thumbnails/1/thumbnail_0.jpg images/1/0.jpeg; do
-            curl -s -m 30 -b "$jar" -D head.txt -o body.txt -w "%{http_code} $host/$path " -G --data-urlencode "url=https://$host.rule34.xxx/$path" -H 'sec-fetch-site: same-origin' "$base/proxy" || true
-            grep -iE '^(x-losn-error|server|content-type|fly-request)' head.txt | cut -d- -f1-6 | tr -d '\r' | tr '\n' ' '; head -c 200 body.txt | tr -dc '[:print:]'; echo
-          done; done
-          rm -f "$jar"
+          flyctl machines list --app "$APP" --json | jq -r '.[] | "\(.region) \(.state) \(.created_at)"'
+          flyctl logs --app "$APP" --no-tail 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g' > logs.txt || true
+          cut -c1-16 logs.txt | sort | uniq -c
+          echo "--- proxy and errors"
+          grep -iE 'proxy\[|error|warn|fail|kill|exit' logs.txt | sed -E 's/(request\.|https?:|url=|uri).*//I' | sed -E 's/[0-9a-f]{12,}/ID/g' | cut -c1-260 | tail -40
