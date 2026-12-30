@@ -15,7 +15,7 @@ import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
-//The ServiceHandler class calls kotlin functions in MainActivity.kt
+//The ServiceHandler class calls kotlin functions in MainActivity.kt and swift functions in NativeServices.swift
 class ServiceHandler {
   static void log(
     Object? e, {
@@ -96,6 +96,7 @@ class ServiceHandler {
       } else if (Platform.isWindows) {
         result = Platform.environment['LOCALAPPDATA']!;
       } else if (Platform.isIOS) {
+        // Its content is visible in the Files app
         result = (await getApplicationDocumentsDirectory()).path;
       }
     } catch (e) {
@@ -349,7 +350,7 @@ class ServiceHandler {
     } else if (Platform.isWindows) {
       result = '${await getExtDir()}/LoliSnatcher/config/';
     } else if (Platform.isIOS) {
-      result = '${await getExtDir()}/LoliSnatcher/config/';
+      result = '${(await getApplicationSupportDirectory()).path}/config/';
     }
     return result;
   }
@@ -388,7 +389,7 @@ class ServiceHandler {
       } else if (Platform.isWindows) {
         result = '${await getExtDir()}/LoliSnatcher/Pictures/';
       } else if (Platform.isIOS) {
-        result = '${await getExtDir()}/LoliSnatcher/Pictures/';
+        result = '${await getExtDir()}/Pictures/';
       }
     } catch (e) {
       log(e);
@@ -408,7 +409,8 @@ class ServiceHandler {
       } else if (Platform.isWindows) {
         result = '${await getExtDir()}/LoliSnatcher/cache/';
       } else if (Platform.isIOS) {
-        result = '${await getExtDir()}/LoliSnatcher/cache/';
+        // iOS deletes files there if it needs space and doesn't back them up
+        result = '${(await getApplicationCacheDirectory()).path}/LoliSnatcher/';
       }
     } catch (e) {
       log(e);
@@ -450,13 +452,13 @@ class ServiceHandler {
 
   static void disableSleep({bool force = false}) {
     final SettingsHandler settingsHandler = SettingsHandler.instance;
-    if (Platform.isAndroid && (settingsHandler.wakeLockEnabled || force)) {
+    if ((Platform.isAndroid || Platform.isIOS) && (settingsHandler.wakeLockEnabled || force)) {
       platform.invokeMethod('disableSleep');
     }
   }
 
   static void enableSleep() {
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid || Platform.isIOS) {
       platform.invokeMethod('enableSleep');
     }
   }
@@ -480,7 +482,7 @@ class ServiceHandler {
   }
 
   static Future<void> deleteDB(SettingsHandler settingsHandler) async {
-    if (kIsWeb) {
+    if (kIsWeb || Platform.isIOS) {
       await settingsHandler.dbHandler.closeDb();
       await databaseFactory.deleteDatabase('${settingsHandler.path}store.db');
     } else if (Platform.isAndroid) {
@@ -505,7 +507,12 @@ class ServiceHandler {
     } else {
       final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
       if (interfaces.isNotEmpty) {
-        ip = interfaces[0].addresses[0].address;
+        // The first one can be cellular on iOS, Wi-Fi is always en0
+        final interface = interfaces.firstWhere(
+          (interface) => Platform.isIOS && interface.name == 'en0',
+          orElse: () => interfaces[0],
+        );
+        ip = interface.addresses[0].address;
       }
     }
     return ip;
@@ -530,7 +537,7 @@ class ServiceHandler {
   }
 
   static Future<List<Uint8List>?> sliceImage(String path, int sliceHeight, {int quality = 90}) async {
-    if (!Platform.isAndroid) return null;
+    if (!Platform.isAndroid && !Platform.isIOS) return null;
     try {
       final List<dynamic>? result = await platform.invokeMethod('sliceImage', {
         'path': path,

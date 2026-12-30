@@ -69,7 +69,7 @@ class _BooruPageState extends State<BooruPage> {
     final String link = selectedBooru?.toLink(withSensitiveData) ?? '';
     if (kIsWeb || PlatformExt.isDesktop) {
       ClipboardUtils.copyTextToClipboard(link, subtitle: '');
-    } else if (Platform.isAndroid) {
+    } else if (Platform.isAndroid || Platform.isIOS) {
       ServiceHandler.loadShareTextIntent(link);
     }
   }
@@ -240,7 +240,7 @@ class _BooruPageState extends State<BooruPage> {
               title: Text(context.loc.settings.booru.shareBooru),
               contentItems: [
                 Text(
-                  Platform.isAndroid
+                  Platform.isAndroid || Platform.isIOS
                       ? context.loc.settings.booru.shareBooruDialogMsgMobile(booruName: selectedBooru?.name ?? '')
                       : context.loc.settings.booru.shareBooruDialogMsgDesktop(booruName: selectedBooru?.name ?? ''),
                 ),

@@ -1558,7 +1558,10 @@ class SettingsHandler {
         customAccentColor.value = validatedValue;
         break;
       case 'drawerMascotPathOverride':
-        drawerMascotPathOverride = validatedValue;
+        // The path of the app's folder changes with every update on iOS
+        drawerMascotPathOverride = Platform.isIOS && validatedValue.isNotEmpty
+            ? '$path${validatedValue.split('/').last}'
+            : validatedValue;
         break;
       case 'enableDrawerMascot':
         enableDrawerMascot = validatedValue;

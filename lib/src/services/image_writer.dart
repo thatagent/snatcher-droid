@@ -116,7 +116,7 @@ class ImageWriter {
               );
               await ServiceHandler.closeStreamToFileFromSAFDirectory(safPath);
             }
-          } else if (Platform.isAndroid && await ServiceHandler.getAndroidSDKVersion() < 31) {
+          } else if (Platform.isIOS || Platform.isAndroid && await ServiceHandler.getAndroidSDKVersion() < 31) {
             final File jsonFile = File('$path$fileNameWoutExt.json');
             await jsonFile.writeAsString(
               jsonEncode(item.toJson()),

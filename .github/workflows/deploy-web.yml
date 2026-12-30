@@ -6,6 +6,13 @@ on:
   push:
     branches:
       - claude/clever-clarke-ni7fsi
+    # Not part of the web version
+    paths-ignore:
+      - '.github/workflows/build-ios.yml'
+      - '.github/BUILDING.md'
+      - 'integration_test/**'
+      - 'ios/**'
+      - 'test/**'
   workflow_dispatch:
 
 permissions:

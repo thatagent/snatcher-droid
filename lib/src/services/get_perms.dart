@@ -18,7 +18,8 @@ import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 ///
 /// The dialog will not show if the user has already accepted perms or android sdk is below 33
 Future<bool> getStoragePermission() async {
-  if ((Platform.isAndroid && await ServiceHandler.getAndroidSDKVersion() < 33) || Platform.isIOS) {
+  // iOS doesn't ask, files are saved to a folder of the app
+  if (Platform.isAndroid && await ServiceHandler.getAndroidSDKVersion() < 33) {
     return Permission.storage.request().isGranted;
   }
   return true;

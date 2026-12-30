@@ -1,0 +1,64 @@
+name: Build iOS
+
+# Builds an .ipa which isn't signed. Tools like SideStore, AltStore or Sideloadly
+# sign it with your Apple ID when they install it, see .github/BUILDING.md#ios
+on:
+  push:
+    branches:
+      - claude/clever-clarke-ni7fsi
+    paths:
+      - 'assets/**'
+      - 'integration_test/**'
+      - 'ios/**'
+      - 'lib/**'
+      - 'pubspec.*'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build
+        run: flutter build ios --release --no-codesign
+
+      - name: Create .ipa
+        run: |
+          version=$(sed -n 's/^version: \([0-9.]*\)+\([0-9]*\).*/\1_\2/p' pubspec.yaml)
+          ipa="LoliSnatcher_${version}.ipa"
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry "$ipa" Payload
+          echo "IPA=build/ipa/$ipa" >> "$GITHUB_ENV"
+          du -sh Payload/Runner.app/Frameworks/* | sort -rh | head -20
+          ls -lh "$ipa"
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.IPA }}
+          archive: false

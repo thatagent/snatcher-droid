@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:lolisnatcher/gen/strings.g.dart';
 import 'package:lolisnatcher/src/data/settings/settings_enum.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 enum VideoBackendMode with SettingsEnum<VideoBackendMode> {
   normal,
@@ -33,7 +34,8 @@ enum VideoBackendMode with SettingsEnum<VideoBackendMode> {
   }
 
   static VideoBackendMode get defaultValue {
-    if (!kIsWeb && PlatformExt.isDesktop) {
+    // The player of iOS doesn't support webm
+    if (!kIsWeb && (PlatformExt.isDesktop || Platform.isIOS)) {
       return VideoBackendMode.mpv;
     }
 

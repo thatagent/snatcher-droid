@@ -294,7 +294,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   Future<void> validateBackupPathAccess() async {
-    if (!Platform.isAndroid || backupPath.isEmpty) {
+    if (!Platform.isAndroid && !Platform.isIOS || backupPath.isEmpty) {
       return;
     }
 
@@ -401,7 +401,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && !Platform.isAndroid) {
+    if (!kIsWeb && !Platform.isAndroid && !Platform.isIOS) {
       return Scaffold(
         resizeToAvoidBottomInset: false,
         appBar: SettingsAppBar(title: context.loc.settings.backupAndRestore.title),
