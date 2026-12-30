@@ -83,6 +83,8 @@ docker run -p 8080:8080 -e LS_WEB_PASSWORD='...' snatcher-web
 
 The server stores nothing, so it doesn't need a volume and can be stopped while nobody uses it. All images and videos pass through it, so look at the price of traffic when choosing a host. Set `PORT` if the host expects another port than 8080.
 
+`.github/workflows/deploy-web.yml` deploys to [Fly.io](https://fly.io) with the settings in `fly.toml`. To use it in a fork, change `app` in `fly.toml` (has to be unique) and the branch in the workflow, and add the repository secrets `FLY_API_TOKEN` (organization access token) and `LS_WEB_PASSWORD`.
+
 #### Data and limitations
 
 Settings, booru configs and the database are stored in the browser and belong to the address the app was opened with. Use `Settings > Backup and restore` to move them, backups are compatible with the Android version.
