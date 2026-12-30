@@ -259,7 +259,10 @@ void _defineTests() {
     }
 
     Future<void> open(int index) async {
-      await tester.tapOn(find.byType(Thumbnail, skipOffstage: false).at(index));
+      final thumbnail = find.byWidgetPredicate((w) => w is Thumbnail && w.item == items[index], skipOffstage: false);
+      await Scrollable.ensureVisible(thumbnail.evaluate().first, alignment: 0.5);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tapOn(thumbnail.first);
       await tester.waitFor('item $index in viewer', () => current() == items[index]);
     }
 
@@ -296,6 +299,10 @@ void _defineTests() {
     await part('webm', () => checkVideo('4-webm'));
     await next(3);
     await part('tall image', () async {
+      // It's higher than the default limit
+      final loadAnyway = find.text(loc.media.loading.loadAnyway, skipOffstage: false);
+      await tester.waitFor('tall image is too big', () => loadAnyway.evaluate().isNotEmpty);
+      await tester.tapOn(loadAnyway.first);
       await tester.waitFor('tall image', () => image().isLoaded.value);
       expect(image().isTiled, isTrue);
       expect(image().tiledProviders, hasLength(5));

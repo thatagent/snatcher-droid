@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:lolisnatcher/src/data/settings/settings_enum.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 enum MpvVideoOutput with SettingsEnum<MpvVideoOutput> {
   gpu,
@@ -28,6 +31,9 @@ enum MpvVideoOutput with SettingsEnum<MpvVideoOutput> {
   }
 
   static MpvVideoOutput fromString(String name) {
+    // settings restored from another platform's backup can have any value
+    if (_isIOS) return defaultValue;
+
     switch (name) {
       case 'gpu':
         return MpvVideoOutput.gpu;
@@ -46,8 +52,13 @@ enum MpvVideoOutput with SettingsEnum<MpvVideoOutput> {
   }
 
   static MpvVideoOutput get defaultValue {
-    return PlatformExt.isDesktop ? MpvVideoOutput.libmpv : MpvVideoOutput.gpu;
+    return (PlatformExt.isDesktop || _isIOS) ? MpvVideoOutput.libmpv : MpvVideoOutput.gpu;
   }
+
+  static bool get _isIOS => !kIsWeb && Platform.isIOS;
+
+  /// Videos never start on iOS with the other ones
+  static List<MpvVideoOutput> get allowedValues => _isIOS ? [MpvVideoOutput.libmpv] : MpvVideoOutput.values;
 
   bool get isGpu => this == MpvVideoOutput.gpu;
   bool get isGpuNext => this == MpvVideoOutput.gpuNext;

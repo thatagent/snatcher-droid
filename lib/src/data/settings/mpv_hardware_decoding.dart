@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:lolisnatcher/src/data/settings/settings_enum.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
+import 'package:lolisnatcher/src/utils/platform/platform.dart';
 
 enum MpvHardwareDecoding with SettingsEnum<MpvHardwareDecoding> {
   auto,
@@ -34,6 +37,12 @@ enum MpvHardwareDecoding with SettingsEnum<MpvHardwareDecoding> {
   }
 
   static MpvHardwareDecoding fromString(String name) {
+    final value = _fromString(name);
+    // settings restored from another platform's backup can have any value
+    return allowedValues.contains(value) ? value : defaultValue;
+  }
+
+  static MpvHardwareDecoding _fromString(String name) {
     switch (name) {
       case 'auto':
         return MpvHardwareDecoding.auto;
@@ -59,6 +68,19 @@ enum MpvHardwareDecoding with SettingsEnum<MpvHardwareDecoding> {
 
   static MpvHardwareDecoding get defaultValue {
     return PlatformExt.isDesktop ? MpvHardwareDecoding.auto : MpvHardwareDecoding.autoSafe;
+  }
+
+  static List<MpvHardwareDecoding> get allowedValues {
+    // The other ones only exist on Android and desktops
+    if (!kIsWeb && Platform.isIOS) {
+      return [
+        MpvHardwareDecoding.auto,
+        MpvHardwareDecoding.autoSafe,
+        MpvHardwareDecoding.autoCopy,
+      ];
+    }
+
+    return MpvHardwareDecoding.values;
   }
 
   bool get isAuto => this == MpvHardwareDecoding.auto;

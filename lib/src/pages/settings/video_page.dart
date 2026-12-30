@@ -186,25 +186,26 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
                                 },
                                 title: context.loc.settings.video.mpvUseHardwareAcceleration,
                               ),
-                              SettingsDropdown<MpvVideoOutput>(
-                                value: altVideoPlayerVO,
-                                items: MpvVideoOutput.values,
-                                onReset: () {
-                                  setState(() {
-                                    altVideoPlayerVO = MpvVideoOutput.defaultValue;
-                                  });
-                                },
-                                onChanged: (MpvVideoOutput? newValue) {
-                                  setState(() {
-                                    altVideoPlayerVO = newValue ?? MpvVideoOutput.defaultValue;
-                                  });
-                                },
-                                title: context.loc.settings.video.mpvVO,
-                                itemTitleBuilder: (e) => e?.locName ?? '',
-                              ),
+                              if (MpvVideoOutput.allowedValues.length > 1)
+                                SettingsDropdown<MpvVideoOutput>(
+                                  value: altVideoPlayerVO,
+                                  items: MpvVideoOutput.allowedValues,
+                                  onReset: () {
+                                    setState(() {
+                                      altVideoPlayerVO = MpvVideoOutput.defaultValue;
+                                    });
+                                  },
+                                  onChanged: (MpvVideoOutput? newValue) {
+                                    setState(() {
+                                      altVideoPlayerVO = newValue ?? MpvVideoOutput.defaultValue;
+                                    });
+                                  },
+                                  title: context.loc.settings.video.mpvVO,
+                                  itemTitleBuilder: (e) => e?.locName ?? '',
+                                ),
                               SettingsDropdown<MpvHardwareDecoding>(
                                 value: altVideoPlayerHWDEC,
-                                items: MpvHardwareDecoding.values,
+                                items: MpvHardwareDecoding.allowedValues,
                                 onReset: () {
                                   setState(() {
                                     altVideoPlayerHWDEC = MpvHardwareDecoding.defaultValue;

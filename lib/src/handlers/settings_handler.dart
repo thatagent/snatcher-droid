@@ -368,12 +368,12 @@ class SettingsHandler {
     'altVideoPlayerVO': {
       'type': 'mpvVideoOutput',
       'default': MpvVideoOutput.defaultValue,
-      'options': MpvVideoOutput.values,
+      'options': MpvVideoOutput.allowedValues,
     },
     'altVideoPlayerHWDEC': {
       'type': 'mpvHardwareDecoding',
       'default': MpvHardwareDecoding.defaultValue,
-      'options': MpvHardwareDecoding.values,
+      'options': MpvHardwareDecoding.allowedValues,
     },
     'proxyType': {
       'type': 'proxyType',
