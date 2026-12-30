@@ -1,10 +1,16 @@
+*.md
 .dart_tool
+.dockerignore
 .git
+.github
+.gitignore
 .idea
 .vscode
+Dockerfile
 android
 build
 config
 fastlane
+fly.toml
 linux
 test
