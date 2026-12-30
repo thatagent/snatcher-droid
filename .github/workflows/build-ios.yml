@@ -24,7 +24,12 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # GitHub sometimes has no ARM Macs left and cancels the job after 15 minutes
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
 
     steps:
@@ -62,3 +67,4 @@ jobs:
         with:
           path: ${{ env.IPA }}
           archive: false
+          overwrite: true
