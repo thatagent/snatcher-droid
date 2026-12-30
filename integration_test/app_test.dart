@@ -431,8 +431,12 @@ void _defineTests() {
         settings.backupPath = path!;
         final navigator = Navigator.of(NavigationHandler.instance.navContext);
         unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const BackupRestorePage())));
-        await tester.pump(const Duration(seconds: 1));
         final texts = loc.settings.backupAndRestore;
+        await tester.waitFor(
+          'backups',
+          () => find.text(texts.backupDatabase, skipOffstage: false).evaluate().isNotEmpty,
+        );
+        await tester.pump(const Duration(seconds: 1));
         for (final (button, name) in [
           (texts.backupSettings, 'settings.json'),
           (texts.backupBoorus, 'boorus.json'),
