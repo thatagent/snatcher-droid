@@ -22,6 +22,7 @@ abstract final class WebSupport {
   static const _gatewayOverride = String.fromEnvironment('LS_WEB_PROXY');
 
   static Uri? _gateway;
+  static String? _mediaKey;
   static PersistentFileSystem? _files;
 
   /// Whether requests can reach sites which don't allow cross-origin access.
@@ -84,6 +85,7 @@ abstract final class WebSupport {
           .timeout(const Duration(seconds: 10));
       final info = jsonDecode((await response.text().toDart).toDart);
       if (info is Map && info['name'] == GatewayProtocol.name && info['version'] == GatewayProtocol.version) {
+        if (info['mediaKey'] case final String key) _mediaKey = key;
         return uri;
       }
     } catch (_) {
@@ -94,12 +96,12 @@ abstract final class WebSupport {
 
   static HttpClientAdapter createHttpClientAdapter() => GatewayHttpAdapter(_gateway);
 
-  /// URL to give to elements which load media by themselves, like `<video>`.
+  /// URL to give to elements which load media by themselves, like `<img>` and `<video>`.
   static String mediaUrl(String url, [Map<String, String> headers = const {}]) {
     final gateway = _gateway;
     final uri = Uri.tryParse(url);
     if (gateway == null || uri == null || !uri.isScheme('http') && !uri.isScheme('https')) return url;
-    return '${GatewayProtocol.buildUri(gateway, uri, headers: headers)}';
+    return '${GatewayProtocol.buildMediaUri(gateway, uri, headers: headers, key: _mediaKey)}';
   }
 
   /// Saves pending file changes. Call before [reload].

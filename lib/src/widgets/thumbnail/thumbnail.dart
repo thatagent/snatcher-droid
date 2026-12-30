@@ -54,7 +54,8 @@ class Thumbnail extends StatelessWidget {
     if (isStandalone && useHero) {
       final settingsHandler = SettingsHandler.instance;
       return HeroMode(
-        enabled: settingsHandler.enableHeroTransitions && !settingsHandler.shitDevice,
+        // The copy for the transition isn't loaded in time on web
+        enabled: settingsHandler.enableHeroTransitions && !settingsHandler.shitDevice && !kIsWeb,
         child: Hero(
           tag: 'imageHero${item.hashCode}',
           placeholderBuilder: (BuildContext context, Size heroSize, Widget child) {
@@ -652,6 +653,55 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                 },
               ),
             //
+            if (kIsWeb)
+              ListenableBuilder(
+                listenable: Listenable.merge([mainElement, extraElement]),
+                builder: (context, _) {
+                  final mainElement = this.mainElement.value;
+                  final extraElement = this.extraElement.value;
+                  final BoxFit fit = widget.isStandalone ? BoxFit.cover : BoxFit.contain;
+                  final double blur = isBlurredElement ? blurAmount : 0;
+                  final Color backgroundColor = widget.isStandalone ? Theme.of(context).canvasColor : Colors.black;
+
+                  // Not faded in, elements aren't visible while they are partially transparent
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (extraElement != null)
+                        HtmlImage(
+                          extraElement.src,
+                          key: ValueKey('extra-${extraElement.generation}'),
+                          fit: fit,
+                          blur: blur,
+                          backgroundColor: backgroundColor,
+                          waitForDecoding: true,
+                          onLoad: (_) {
+                            if (_isCurrentLoad(extraElement.generation)) isLoadedExtra.value = true;
+                          },
+                        ),
+                      if (mainElement != null)
+                        HtmlImage(
+                          mainElement.src,
+                          key: ValueKey('main-${mainElement.generation}'),
+                          fit: fit,
+                          blur: blur,
+                          elevation: 1,
+                          backgroundColor: backgroundColor,
+                          waitForDecoding: true,
+                          onLoad: (_) {
+                            if (!_isCurrentLoad(mainElement.generation)) return;
+
+                            isLoaded.value = true;
+                            // Extensions would process both images
+                            this.extraElement.value = null;
+                          },
+                          onError: () => onElementError(mainElement.generation),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            //
             ValueListenableBuilder(
               valueListenable: useExtra,
               builder: (context, useExtra, child) {
@@ -675,24 +725,12 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                     sigmaY: blurAmount,
                     tileMode: TileMode.decal,
                   ),
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([extraProvider, extraElement]),
-                    builder: (context, _) {
-                      final extraProvider = this.extraProvider.value;
-                      final extraElement = this.extraElement.value;
+                  child: ValueListenableBuilder(
+                    valueListenable: extraProvider,
+                    builder: (context, extraProvider, _) {
                       Widget child = const SizedBox.shrink();
 
-                      if (extraElement != null) {
-                        child = HtmlImage(
-                          extraElement.src,
-                          key: ValueKey(extraElement.generation),
-                          fit: widget.isStandalone ? BoxFit.cover : BoxFit.contain,
-                          blur: isBlurredElement ? blurAmount : 0,
-                          onLoad: (_) {
-                            if (_isCurrentLoad(extraElement.generation)) isLoadedExtra.value = true;
-                          },
-                        );
-                      } else if (extraProvider != null) {
+                      if (extraProvider != null) {
                         child = Image(
                           image: extraProvider,
                           fit: widget.isStandalone ? BoxFit.cover : BoxFit.contain,
@@ -731,10 +769,6 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                   // fade in image
                   opacity: (settingsHandler.shitDevice || !widget.isStandalone || isLoaded) ? 1 : 0,
                   duration: const Duration(milliseconds: 300),
-                  // Extensions would process both images
-                  onEnd: () {
-                    if (isLoaded) extraElement.value = null;
-                  },
                   child: child,
                 );
               },
@@ -754,25 +788,12 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                     sigmaY: blurAmount,
                     tileMode: TileMode.decal,
                   ),
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([mainProvider, mainElement]),
-                    builder: (context, _) {
-                      final mainProvider = this.mainProvider.value;
-                      final mainElement = this.mainElement.value;
+                  child: ValueListenableBuilder(
+                    valueListenable: mainProvider,
+                    builder: (context, mainProvider, _) {
                       Widget child = const SizedBox.shrink();
 
-                      if (mainElement != null) {
-                        child = HtmlImage(
-                          mainElement.src,
-                          key: ValueKey(mainElement.generation),
-                          fit: widget.isStandalone ? BoxFit.cover : BoxFit.contain,
-                          blur: isBlurredElement ? blurAmount : 0,
-                          onLoad: (_) {
-                            if (_isCurrentLoad(mainElement.generation)) isLoaded.value = true;
-                          },
-                          onError: () => onElementError(mainElement.generation),
-                        );
-                      } else if (mainProvider != null) {
+                      if (mainProvider != null) {
                         child = TickerMode(
                           enabled: settingsHandler.gifsAsThumbnails,
                           child: Image(

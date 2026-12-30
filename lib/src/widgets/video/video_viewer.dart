@@ -846,7 +846,7 @@ class VideoViewerState extends State<VideoViewer> {
         child: PhotoViewGestureDetectorScope(
           axis: Axis.values,
           child: ImageFiltered(
-            enabled: settingsHandler.blurImages,
+            enabled: settingsHandler.blurImages && !kIsWeb,
             imageFilter: ImageFilter.blur(
               sigmaX: 40,
               sigmaY: 40,
@@ -1036,6 +1036,8 @@ class VideoViewerState extends State<VideoViewer> {
           children: [
             AnimatedOpacity(
               duration: const Duration(milliseconds: 300),
+              // Elements can't be partially transparent. Keep the thumbnail until the first frame is shown
+              curve: kIsWeb ? const Threshold(1) : Curves.linear,
               opacity: isVideoInited ? 0 : 1,
               child: ValueListenableBuilder(
                 valueListenable: isViewed,
@@ -1107,7 +1109,7 @@ class VideoViewerState extends State<VideoViewer> {
                         child: Stack(
                           children: [
                             ImageFiltered(
-                              enabled: settingsHandler.blurImages,
+                              enabled: settingsHandler.blurImages && !kIsWeb,
                               imageFilter: ImageFilter.blur(
                                 sigmaX: 40,
                                 sigmaY: 40,

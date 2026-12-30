@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:lolisnatcher/src/services/web/gateway_protocol.dart';
@@ -191,6 +192,7 @@ class WebServer {
   final WebServerConfig _config;
   final HttpServer _server;
   late final Gateway _gateway;
+  late final _mediaKeys = MediaKeys(_config.password);
   late final LoginGate? _login;
   late final StreamSubscription<HttpRequest> _subscription;
 
@@ -216,8 +218,10 @@ class WebServer {
           'Unknown host "${request.headers.host}". Start the server with --allowed-host to allow it.',
         );
       }
-      final isGateway = request.uri.path == '/${GatewayProtocol.path}';
-      if (login != null) {
+      const gatewayPath = '/${GatewayProtocol.path}';
+      final isGateway = request.uri.path == gatewayPath || request.uri.path.startsWith('$gatewayPath/');
+      final isSigned = isGateway && _mediaKeys.isSigned(request);
+      if (login != null && !isSigned) {
         if (!isGateway && request.method == 'POST') return await login.submit(request);
         if (!login.isLoggedIn(request)) {
           final isPage = !isGateway && (request.headers.value('accept')?.contains('text/html') ?? false);
@@ -226,7 +230,7 @@ class WebServer {
         }
       }
       if (isGateway) {
-        await _handleGateway(request);
+        await _handleGateway(request, isSigned: isSigned);
       } else {
         await _serveFile(request);
       }
@@ -247,7 +251,7 @@ class WebServer {
         _config.allowedHosts.contains(host.toLowerCase());
   }
 
-  Future<void> _handleGateway(HttpRequest request) async {
+  Future<void> _handleGateway(HttpRequest request, {required bool isSigned}) async {
     final response = request.response;
     final origin = request.headers.value('origin');
     if (origin != null && _config.allowedOrigins.contains(origin)) {
@@ -266,6 +270,9 @@ class WebServer {
           ..headers.set(HttpHeaders.accessControlMaxAgeHeader, '86400');
         return response.close();
       }
+    } else if (isSigned) {
+      // Whoever has the URL can load the image anyway
+      response.headers.set(HttpHeaders.accessControlAllowOriginHeader, '*');
     }
 
     final target = request.uri.queryParameters[GatewayProtocol.urlParam];
@@ -273,11 +280,15 @@ class WebServer {
       response.headers
         ..contentType = ContentType.json
         ..set(HttpHeaders.cacheControlHeader, 'no-store');
-      response.write(jsonEncode({'name': GatewayProtocol.name, 'version': GatewayProtocol.version}));
+      response.write(
+        jsonEncode({'name': GatewayProtocol.name, 'version': GatewayProtocol.version, 'mediaKey': _mediaKeys.current}),
+      );
       return response.close();
     }
 
-    if (!_isFromApp(request)) {
+    // Upstream content must never run or be displayed as a page of this origin.
+    final isNavigation = request.headers.value('sec-fetch-mode') == 'navigate';
+    if (isNavigation || !isSigned && !_isFromApp(request)) {
       throw const GatewayException(HttpStatus.forbidden, 'Only the web app can use the gateway');
     }
     await _gateway.forward(request, target);
@@ -289,8 +300,6 @@ class WebServer {
     final origin = headers.value('origin');
     if (origin != null && _config.allowedOrigins.contains(origin)) return true;
 
-    // Upstream content must never run or be displayed as a page of this origin.
-    if (headers.value('sec-fetch-mode') == 'navigate') return false;
     const destinations = {'', 'empty', 'image', 'video', 'audio'};
     if (!destinations.contains(headers.value('sec-fetch-dest') ?? '')) return false;
 
@@ -400,6 +409,45 @@ String _describe(Object error) => switch (error) {
   FormatException(:final message) => message,
   _ => '${error.runtimeType}',
 };
+
+/// Lets the page create URLs of images which work without a login, see
+/// [GatewayProtocol.sign]. They stop working after one to two weeks.
+class MediaKeys {
+  MediaKeys(String? password) : _signer = Hmac(sha256, utf8.encode(password ?? _randomSecret()));
+
+  static const _period = Duration(days: 7);
+
+  final Hmac _signer;
+
+  static String _randomSecret() {
+    final random = Random.secure();
+    return base64Url.encode([for (var i = 0; i < 32; i++) random.nextInt(256)]);
+  }
+
+  String _key(int periodsAgo) {
+    final period = DateTime.now().millisecondsSinceEpoch ~/ _period.inMilliseconds - periodsAgo;
+    return '${_signer.convert(utf8.encode('media:$period'))}';
+  }
+
+  String get current => _key(0);
+
+  bool isSigned(HttpRequest request) {
+    if (request.method != 'GET' && request.method != 'HEAD') return false;
+    // Not part of the signature
+    if (request.headers.value(GatewayProtocol.headersHeader) != null) return false;
+
+    final params = request.uri.queryParameters;
+    final target = params[GatewayProtocol.urlParam], signature = params[GatewayProtocol.signatureParam];
+    if (target == null || signature == null) return false;
+
+    // Comparing the hashes takes the same time wherever they start to differ.
+    final hash = sha256.convert(utf8.encode(signature));
+    return [0, 1].any((periodsAgo) {
+      final expected = GatewayProtocol.sign(_key(periodsAgo), target, params[GatewayProtocol.headersParam]);
+      return sha256.convert(utf8.encode(expected)) == hash;
+    });
+  }
+}
 
 /// Asks for a password once and remembers it with a signed cookie, which stays
 /// valid when the server restarts and stops being so when the password changes.

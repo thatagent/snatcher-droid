@@ -161,6 +161,7 @@ void main() {
       expect(jsonDecode((await send('/proxy')).body), {
         'name': GatewayProtocol.name,
         'version': GatewayProtocol.version,
+        'mediaKey': isA<String>(),
       });
     });
 
@@ -345,6 +346,40 @@ void main() {
       expect((await send('/', headers: {...page, ...session})).body, '<html></html>');
       expect((await proxy(siteUrl('/echo'), headers: session)).status, 200);
       expect(received.single.headers.value('cookie'), isNull);
+    });
+
+    test('extensions can load images of the page without it', () async {
+      await start(password: password);
+      final session = {'cookie': sessionOf(await logIn(password))};
+      final key = (jsonDecode((await send('/proxy', headers: session)).body) as Map)['mediaKey'] as String;
+      String url({String? key, String path = '/echo?a=b%26c&d=ü'}) =>
+          '${GatewayProtocol.buildMediaUri(Uri.parse('/proxy'), Uri.parse(siteUrl(path)), headers: {'Referer': 'https://ref.example/'}, key: key)}';
+      // How Safari sends the ones of an extension
+      const extension = {
+        'origin': 'safari-web-extension://1',
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-dest': 'empty',
+      };
+
+      final response = await send(url(key: key), headers: extension);
+      expect(response.status, 200);
+      expect(response.headers.value('access-control-allow-origin'), '*');
+      expect(received.single.headers.value('referer'), 'https://ref.example/');
+      received.clear();
+
+      final signed = Uri.parse(url(key: key));
+      Future<int> status(Object url, {String method = 'GET', Map<String, String> headers = extension}) async =>
+          (await send('$url', method: method, headers: headers)).status;
+      Uri change(String name, String value) =>
+          signed.replace(queryParameters: {...signed.queryParameters, name: value});
+      expect(await status(url()), 401);
+      expect(await status(url(key: 'other')), 401);
+      expect(await status(change(GatewayProtocol.urlParam, siteUrl('/other'))), 401);
+      expect(await status(change(GatewayProtocol.headersParam, GatewayProtocol.encodeHeaders({'Cookie': 'a=1'}))), 401);
+      expect(await status(signed, method: 'POST'), 401);
+      expect(await status(signed, headers: {GatewayProtocol.headersHeader: GatewayProtocol.encodeHeaders({})}), 401);
+      expect(await status(signed, headers: {'sec-fetch-mode': 'navigate'}), 403);
+      expect(received, isEmpty);
     });
 
     test('is not limited to known host names', () async {

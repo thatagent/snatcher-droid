@@ -35,4 +35,21 @@ void main() {
     expect(uri.queryParameters[GatewayProtocol.urlParam], '$target');
     expect(GatewayProtocol.decodeHeaders(uri.queryParameters[GatewayProtocol.headersParam]!), {'a': 'b'});
   });
+
+  test('buildMediaUri ends with the name of the file', () {
+    final gateway = Uri.parse('http://localhost:8080/app/proxy');
+    Uri build(String target) => GatewayProtocol.buildMediaUri(gateway, Uri.parse(target), key: 'key');
+
+    final uri = build('https://example.com/images/1/ab_c.jpeg?123');
+    expect(uri.path, '/app/proxy/ab_c.jpeg');
+    expect(uri.queryParameters[GatewayProtocol.urlParam], 'https://example.com/images/1/ab_c.jpeg?123');
+    expect(uri.queryParameters[GatewayProtocol.signatureParam], isNotEmpty);
+    for (final target in [
+      'https://example.com/',
+      'https://example.com/view.php?a.jpg',
+      'https://example.com/a%2Fb.jpg',
+    ]) {
+      expect(build(target).path, '/app/proxy', reason: target);
+    }
+  });
 }

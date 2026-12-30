@@ -927,6 +927,8 @@ class ImageViewerState extends State<ImageViewer> {
               builder: (context, child) {
                 return AnimatedOpacity(
                   duration: const Duration(milliseconds: 300),
+                  // Elements can't be partially transparent. Keep the thumbnail until the image is decoded
+                  curve: kIsWeb ? const Threshold(1) : Curves.linear,
                   opacity: (isLoaded.value && isProviderLoaded) ? 0 : 1,
                   child: Hero(
                     tag: 'imageHero${isViewed.value ? '' : '-ignore-'}${widget.booruItem.hashCode}',
@@ -991,7 +993,7 @@ class ImageViewerState extends State<ImageViewer> {
                 }
               },
               child: ImageFiltered(
-                enabled: settingsHandler.blurImages,
+                enabled: settingsHandler.blurImages && !kIsWeb,
                 imageFilter: ImageFilter.blur(
                   sigmaX: 40,
                   sigmaY: 40,
@@ -1009,6 +1011,9 @@ class ImageViewerState extends State<ImageViewer> {
                         // keeps the element when the image moves into PhotoView
                         key: element.key,
                         blur: settingsHandler.blurImages ? 40 : 0,
+                        // above the thumbnail
+                        elevation: 2,
+                        showWhileLoading: true,
                         onLoad: (size) => onElementLoad(element.generation, size),
                         onError: () => onElementError(element.generation),
                       );

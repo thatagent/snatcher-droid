@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 /// Contract between the web build and the request gateway (`tool/web_server.dart`).
 ///
 /// Browsers block cross-origin requests to sites which don't opt in and never
@@ -17,6 +19,9 @@ abstract final class GatewayProtocol {
 
   /// Same content as [headersHeader], for `<img>`/`<video>` which can't send headers.
   static const String headersParam = 'h';
+
+  /// See [sign].
+  static const String signatureParam = 's';
 
   /// Request: headers for the upstream request.
   static const String headersHeader = 'x-losn-headers';
@@ -52,6 +57,33 @@ abstract final class GatewayProtocol {
     if (decoded is! List) throw const FormatException('Expected a list');
     return [for (final item in decoded) '$item'];
   }
+
+  /// Proves that the page created a URL, so that it can be requested without its
+  /// cookies. Browser extensions often load images again by themselves, and in
+  /// Safari their requests look like the ones of another site.
+  static String sign(String key, String target, String? encodedHeaders) {
+    final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode('$target\n${encodedHeaders ?? ''}'));
+    return base64Url.encode(digest.bytes.sublist(0, 18));
+  }
+
+  /// URL for elements and extensions, see [sign].
+  static Uri buildMediaUri(Uri gateway, Uri target, {Map<String, String> headers = const {}, String? key}) {
+    final uri = buildUri(gateway, target, headers: headers);
+    // Some extensions only look for known file types at the end of the path
+    final name = target.pathSegments.lastOrNull ?? '';
+    return uri.replace(
+      pathSegments: [...uri.pathSegments, if (_mediaName.hasMatch(name)) name],
+      queryParameters: {
+        ...uri.queryParameters,
+        if (key != null) signatureParam: sign(key, '$target', uri.queryParameters[headersParam]),
+      },
+    );
+  }
+
+  static final RegExp _mediaName = RegExp(
+    r'^[\w.-]+\.(jpe?g|png|gif|webp|avif|mp4|webm|m4v|mov)$',
+    caseSensitive: false,
+  );
 
   /// URL which makes [gateway] request [target].
   static Uri buildUri(Uri gateway, Uri target, {Map<String, String> headers = const {}}) {

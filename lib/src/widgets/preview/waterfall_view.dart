@@ -17,6 +17,7 @@ import 'package:lolisnatcher/src/pages/gallery_view_page.dart';
 import 'package:lolisnatcher/src/utils/clipboard.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/widgets/common/long_press_repeater.dart';
+import 'package:lolisnatcher/src/widgets/gallery/viewer_transition.dart';
 import 'package:lolisnatcher/src/widgets/preview/grid_builder.dart';
 import 'package:lolisnatcher/src/widgets/preview/shimmer_builder.dart';
 import 'package:lolisnatcher/src/widgets/preview/staggered_builder.dart';
@@ -389,17 +390,7 @@ class _WaterfallViewState extends State<WaterfallView> with RouteAware {
           opaque: false,
           transitionDuration: const Duration(milliseconds: 300),
           barrierColor: Colors.black26,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return const ZoomPageTransitionsBuilder().buildTransitions(
-              MaterialPageRoute(
-                builder: (_) => const SizedBox.shrink(),
-              ), // is not used anywhere, but function requires it to get allowSnapshotting from it
-              context,
-              animation,
-              secondaryAnimation,
-              child,
-            );
-          },
+          transitionsBuilder: buildViewerTransition,
         ),
       );
 

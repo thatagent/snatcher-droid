@@ -54,6 +54,7 @@ import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
 import 'package:lolisnatcher/src/widgets/desktop/desktop_scroll.dart';
 import 'package:lolisnatcher/src/widgets/dialogs/comments_dialog.dart';
 import 'package:lolisnatcher/src/widgets/gallery/notes_renderer.dart';
+import 'package:lolisnatcher/src/widgets/gallery/viewer_transition.dart';
 import 'package:lolisnatcher/src/widgets/image/booru_favicon.dart';
 import 'package:lolisnatcher/src/widgets/preview/main_search_query_editor_page.dart';
 import 'package:lolisnatcher/src/widgets/preview/main_search_tag_chip.dart';
@@ -1965,17 +1966,7 @@ class _TagContentPreviewState extends State<TagContentPreview> {
         opaque: false,
         transitionDuration: const Duration(milliseconds: 300),
         barrierColor: Colors.black26,
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return const ZoomPageTransitionsBuilder().buildTransitions(
-            MaterialPageRoute(
-              builder: (_) => const SizedBox.shrink(),
-            ),
-            context,
-            animation,
-            secondaryAnimation,
-            child,
-          );
-        },
+        transitionsBuilder: buildViewerTransition,
       ),
     );
     viewedIndex.value = -1;

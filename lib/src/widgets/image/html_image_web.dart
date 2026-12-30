@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:js_interop';
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:web/web.dart' as web;
+
+import 'package:lolisnatcher/src/widgets/image/html_layer_web.dart';
 
 /// Shows an image with an `<img>` element.
 ///
@@ -15,6 +17,10 @@ class HtmlImage extends StatefulWidget {
     this.src, {
     this.fit = BoxFit.contain,
     this.blur = 0,
+    this.elevation = 0,
+    this.backgroundColor = const Color(0xFF000000),
+    this.waitForDecoding = false,
+    this.showWhileLoading = false,
     this.onLoad,
     this.onError,
     super.key,
@@ -29,6 +35,18 @@ class HtmlImage extends StatefulWidget {
   /// Replaces `ImageFiltered`, which has no effect on elements.
   final double blur;
 
+  /// Images with a higher value are above others in the same place.
+  final int elevation;
+
+  /// Behind transparent images.
+  final Color backgroundColor;
+
+  /// Avoids a short gap, but needs memory for the image in its full size.
+  final bool waitForDecoding;
+
+  /// Shows the part which is already loaded, but only above other elements like the thumbnail.
+  final bool showWhileLoading;
+
   /// Called once. Extensions can load something else into the element later.
   final void Function(Size size)? onLoad;
 
@@ -39,19 +57,19 @@ class HtmlImage extends StatefulWidget {
 }
 
 class _HtmlImageState extends State<HtmlImage> {
-  /// Touch screens show the browser's menu on a long tap, which the app uses.
-  static final bool _hasMouse = web.window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  final web.HTMLImageElement _element = web.HTMLImageElement();
 
-  web.HTMLImageElement? _element;
+  /// Null until the image is loaded. Nothing is drawn over what's below until then.
+  Size? _size;
   bool _isDone = false;
 
-  late final JSFunction _loadListener = _onLoad.toJS;
+  late final JSFunction _loadListener = ((web.Event _) => unawaited(_onLoad())).toJS;
   late final JSFunction _errorListener = _onError.toJS;
 
-  void _onCreated(Object element) {
-    if (!mounted) return;
-
-    _element = (element as web.HTMLImageElement)
+  @override
+  void initState() {
+    super.initState();
+    _element
       ..alt = ''
       ..draggable = false
       ..decoding = 'async'
@@ -60,30 +78,37 @@ class _HtmlImageState extends State<HtmlImage> {
       ..referrerPolicy = 'same-origin'
       ..addEventListener('load', _loadListener)
       ..addEventListener('error', _errorListener);
-    _element!.style
-      ..width = '100%'
-      ..height = '100%'
-      ..pointerEvents = _hasMouse ? 'auto' : 'none';
     _updateStyle();
-    _element!.src = widget.src;
+    _element.src = widget.src;
   }
 
   void _updateStyle() {
-    _element?.style
-      ?..objectFit = widget.fit == BoxFit.cover ? 'cover' : 'contain'
+    _element.style
+      ..objectFit = widget.fit == BoxFit.cover ? 'cover' : 'contain'
       ..filter = widget.blur > 0 ? 'blur(${widget.blur}px)' : '';
   }
 
-  void _onLoad(web.Event _) {
-    final element = _element;
-    if (_isDone || element == null) return;
+  /// Also called when an extension replaces the image.
+  Future<void> _onLoad() async {
+    if (widget.waitForDecoding) {
+      try {
+        await _element.decode().toDart;
+      } catch (_) {
+        // Replaced or removed in the meantime
+      }
+    }
+    if (!mounted) return;
+
+    final size = Size(_element.naturalWidth.toDouble(), _element.naturalHeight.toDouble());
+    if (_size != size) setState(() => _size = size);
+    if (_isDone) return;
 
     _isDone = true;
-    widget.onLoad?.call(Size(element.naturalWidth.toDouble(), element.naturalHeight.toDouble()));
+    widget.onLoad?.call(size);
   }
 
   void _onError(web.Event _) {
-    if (_isDone) return;
+    if (_isDone || !mounted) return;
 
     _isDone = true;
     widget.onError?.call();
@@ -95,27 +120,30 @@ class _HtmlImageState extends State<HtmlImage> {
     if (oldWidget.fit != widget.fit || oldWidget.blur != widget.blur) _updateStyle();
     if (oldWidget.src != widget.src) {
       _isDone = false;
-      _element?.src = widget.src;
+      _element.src = widget.src;
     }
   }
 
   @override
   void dispose() {
     _element
-      ?..removeEventListener('load', _loadListener)
+      ..removeEventListener('load', _loadListener)
       ..removeEventListener('error', _errorListener);
     // Removed elements would continue to load.
-    if (!_isDone) _element?.removeAttribute('src');
-    _element = null;
+    if (!_isDone) _element.removeAttribute('src');
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return HtmlElementView.fromTagName(
-      tagName: 'img',
-      onElementCreated: _onCreated,
-      hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+    return HtmlLayerView(
+      element: _element,
+      isVisible: _size != null,
+      isVisibleBelow: widget.showWhileLoading,
+      contentSize: _size,
+      fit: widget.fit,
+      elevation: widget.elevation,
+      backgroundColor: widget.backgroundColor,
     );
   }
 }

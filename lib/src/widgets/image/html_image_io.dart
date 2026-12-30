@@ -6,6 +6,10 @@ class HtmlImage extends StatelessWidget {
     this.src, {
     this.fit = BoxFit.contain,
     this.blur = 0,
+    this.elevation = 0,
+    this.backgroundColor = const Color(0xFF000000),
+    this.waitForDecoding = false,
+    this.showWhileLoading = false,
     this.onLoad,
     this.onError,
     super.key,
@@ -14,6 +18,10 @@ class HtmlImage extends StatelessWidget {
   final String src;
   final BoxFit fit;
   final double blur;
+  final int elevation;
+  final Color backgroundColor;
+  final bool waitForDecoding;
+  final bool showWhileLoading;
   final void Function(Size size)? onLoad;
   final void Function()? onError;
 

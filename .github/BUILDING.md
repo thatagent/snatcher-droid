@@ -97,7 +97,7 @@ Not available on web:
 - Alternative video players: only formats supported by the browser can be played
 - Download progress of images
 
-Thumbnails, images and videos are `<img>` and `<video>` elements, so browser extensions can work with them. The exceptions are icons of boorus and GIF thumbnails while `GIF thumbnails` is disabled in the settings, because elements always play animations.
+Thumbnails, images and videos are `<img>` and `<video>` elements, so browser extensions can work with them. They are behind the canvas, which has holes for them (see `html_layer_web.dart`), and their URLs are signed, so that extensions can load them without the login. Such a URL works for anyone for one to two weeks. The exceptions are icons of boorus and GIF thumbnails while `GIF thumbnails` is disabled in the settings, because elements always play animations.
 
 #### Debugging
 
