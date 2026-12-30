@@ -244,6 +244,34 @@ class NetworkImageLoader {
     return response.data as Uint8List;
   }
 
+  /// Elements only report that an image failed to load. Requests its beginning
+  /// to find out why.
+  static Future<Object> findError(
+    String url, {
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+  }) async {
+    final client = DioNetwork.getClient(
+      skipLogging: !SettingsHandler.instance.useImageLogging.value,
+    );
+    try {
+      await client.getUri(
+        Uri.base.resolve(url),
+        options: Options(
+          headers: {...?headers, 'Range': 'bytes=0-0'},
+          responseType: ResponseType.bytes,
+          receiveTimeout: _defaultReceiveTimeout,
+        ),
+        cancelToken: cancelToken,
+      );
+      return Exception('The browser can not show this file');
+    } catch (e) {
+      return e;
+    } finally {
+      client.close();
+    }
+  }
+
   static Future<Uint8List> tryFixGifSpeed(
     String url,
     Uint8List image,

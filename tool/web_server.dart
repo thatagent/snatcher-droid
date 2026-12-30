@@ -295,7 +295,9 @@ class WebServer {
     if (!destinations.contains(headers.value('sec-fetch-dest') ?? '')) return false;
 
     final site = headers.value('sec-fetch-site');
-    if (site == 'same-origin') return true;
+    // 'none' can't come from a site. Besides navigations, which are handled above,
+    // browsers send it for extensions which may access this one.
+    if (site == 'same-origin' || site == 'none') return true;
 
     final referer = Uri.tryParse(headers.value('referer') ?? '');
     if (referer != null && referer.hasScheme && _config.allowedOrigins.contains(referer.origin)) return true;

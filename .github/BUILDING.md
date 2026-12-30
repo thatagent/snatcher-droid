@@ -95,6 +95,9 @@ Not available on web:
 - Choosing where files are saved: snatched files go to the browser's downloads
 - Media cache settings, the browser manages its cache itself
 - Alternative video players: only formats supported by the browser can be played
+- Download progress of images
+
+Thumbnails, images and videos are `<img>` and `<video>` elements, so browser extensions can work with them. The exceptions are icons of boorus and GIF thumbnails while `GIF thumbnails` is disabled in the settings, because elements always play animations.
 
 #### Debugging
 

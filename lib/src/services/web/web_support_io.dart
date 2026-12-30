@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:ui' show Size;
 
 import 'package:dio/dio.dart';
 
@@ -21,8 +20,6 @@ abstract final class WebSupport {
   static Future<(String name, Uint8List bytes)?> pickFile({String accept = ''}) => throw _unsupported;
 
   static int get maxTextureSize => throw _unsupported;
-
-  static Future<(List<Uint8List> slices, Size size)> sliceImage(Uint8List bytes, int sliceHeight) => throw _unsupported;
 
   static void reload() => throw _unsupported;
 

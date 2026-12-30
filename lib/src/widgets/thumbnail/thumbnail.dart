@@ -23,6 +23,7 @@ import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/thumbnail_loading.dart';
 import 'package:lolisnatcher/src/widgets/image/custom_network_image.dart';
+import 'package:lolisnatcher/src/widgets/image/html_image.dart';
 import 'package:lolisnatcher/src/widgets/preview/shimmer_builder.dart';
 
 class Thumbnail extends StatelessWidget {
@@ -109,6 +110,10 @@ class _ThumbnailState extends State<_ThumbnailImage> {
   double? thumbWidth, thumbHeight;
 
   final ValueNotifier<ImageProvider?> mainProvider = ValueNotifier(null), extraProvider = ValueNotifier(null);
+
+  /// Used on web instead of the providers.
+  final ValueNotifier<({String src, int generation})?> mainElement = ValueNotifier(null),
+      extraElement = ValueNotifier(null);
   ImageStreamListener? mainImageListener, extraImageListener;
   ImageStream? mainImageStream, extraImageStream;
   int _loadGeneration = 0;
@@ -272,12 +277,12 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     total.value = totalNew ?? 0;
   }
 
+  int get retryLimit => (kDebugMode || settingsHandler.shitDevice) ? 4 : 8;
+
   void onError(Object error) {
     if (error is DioException && CancelToken.isCancel(error)) {
       //
     } else {
-      final int retryLimit = (kDebugMode || settingsHandler.shitDevice) ? 4 : 8;
-
       if (restartedCount < retryLimit) {
         // attempt to reload N times with a 1s delay
         Debounce.debounce(
@@ -326,10 +331,55 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     return;
   }
 
+  /// Elements always play animations.
+  bool get useElements => kIsWeb && (settingsHandler.gifsAsThumbnails || !thumbURL.toLowerCase().contains('.gif'));
+
+  Future<void> createElements({required int loadGeneration}) async {
+    final headers = await Tools.getFileCustomHeaders(
+      widget.booru,
+      item: widget.item,
+      checkForReferer: true,
+    );
+    if (!_isCurrentLoad(loadGeneration)) return;
+
+    mainElement.value = (src: WebSupport.mediaUrl(thumbURL, headers), generation: loadGeneration);
+    if (useExtra.value) {
+      extraElement.value = (
+        src: WebSupport.mediaUrl(widget.item.thumbnailURL, headers),
+        generation: loadGeneration,
+      );
+    }
+  }
+
+  Future<void> onElementError(int loadGeneration) async {
+    if (!_isCurrentLoad(loadGeneration)) return;
+
+    // The reason is only shown after the last attempt
+    Object error = Exception('Failed to load $thumbURL');
+    if (restartedCount >= retryLimit) {
+      mainCancelToken ??= CancelToken();
+      error = await NetworkImageLoader.findError(
+        thumbURL,
+        headers: await Tools.getFileCustomHeaders(
+          widget.booru,
+          item: widget.item,
+          checkForReferer: true,
+        ),
+        cancelToken: mainCancelToken,
+      );
+      if (!_isCurrentLoad(loadGeneration)) return;
+    }
+    onError(error);
+  }
+
   Future<void> startDownloading({
     required int loadGeneration,
     bool withCaptchaCheck = false,
   }) async {
+    if (useElements) {
+      return createElements(loadGeneration: loadGeneration);
+    }
+
     final ImageProvider newMainProvider = await getImageProvider(
       true,
       loadGeneration: loadGeneration,
@@ -422,6 +472,8 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     if (widget.isStandalone) {
       mainProvider.value = null;
       extraProvider.value = null;
+      mainElement.value = null;
+      extraElement.value = null;
     }
 
     total.value = 0;
@@ -554,6 +606,8 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     errorCode.dispose();
     mainProvider.dispose();
     extraProvider.dispose();
+    mainElement.dispose();
+    extraElement.dispose();
   }
 
   @override
@@ -582,6 +636,7 @@ class _ThumbnailState extends State<_ThumbnailImage> {
         final double blurAmount = (settingsHandler.blurImages && !widget.isStandalone)
             ? 40
             : max(constraints.maxWidth * (widget.isStandalone ? 0.1 : 0.06), 10);
+        final bool isBlurredElement = settingsHandler.blurImages || widget.item.isHidden;
 
         return Stack(
           alignment: Alignment.center,
@@ -620,12 +675,24 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                     sigmaY: blurAmount,
                     tileMode: TileMode.decal,
                   ),
-                  child: ValueListenableBuilder(
-                    valueListenable: extraProvider,
-                    builder: (context, extraProvider, _) {
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([extraProvider, extraElement]),
+                    builder: (context, _) {
+                      final extraProvider = this.extraProvider.value;
+                      final extraElement = this.extraElement.value;
                       Widget child = const SizedBox.shrink();
 
-                      if (extraProvider != null) {
+                      if (extraElement != null) {
+                        child = HtmlImage(
+                          extraElement.src,
+                          key: ValueKey(extraElement.generation),
+                          fit: widget.isStandalone ? BoxFit.cover : BoxFit.contain,
+                          blur: isBlurredElement ? blurAmount : 0,
+                          onLoad: (_) {
+                            if (_isCurrentLoad(extraElement.generation)) isLoadedExtra.value = true;
+                          },
+                        );
+                      } else if (extraProvider != null) {
                         child = Image(
                           image: extraProvider,
                           fit: widget.isStandalone ? BoxFit.cover : BoxFit.contain,
@@ -664,6 +731,10 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                   // fade in image
                   opacity: (settingsHandler.shitDevice || !widget.isStandalone || isLoaded) ? 1 : 0,
                   duration: const Duration(milliseconds: 300),
+                  // Extensions would process both images
+                  onEnd: () {
+                    if (isLoaded) extraElement.value = null;
+                  },
                   child: child,
                 );
               },
@@ -683,12 +754,25 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                     sigmaY: blurAmount,
                     tileMode: TileMode.decal,
                   ),
-                  child: ValueListenableBuilder(
-                    valueListenable: mainProvider,
-                    builder: (context, mainProvider, _) {
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([mainProvider, mainElement]),
+                    builder: (context, _) {
+                      final mainProvider = this.mainProvider.value;
+                      final mainElement = this.mainElement.value;
                       Widget child = const SizedBox.shrink();
 
-                      if (mainProvider != null) {
+                      if (mainElement != null) {
+                        child = HtmlImage(
+                          mainElement.src,
+                          key: ValueKey(mainElement.generation),
+                          fit: widget.isStandalone ? BoxFit.cover : BoxFit.contain,
+                          blur: isBlurredElement ? blurAmount : 0,
+                          onLoad: (_) {
+                            if (_isCurrentLoad(mainElement.generation)) isLoaded.value = true;
+                          },
+                          onError: () => onElementError(mainElement.generation),
+                        );
+                      } else if (mainProvider != null) {
                         child = TickerMode(
                           enabled: settingsHandler.gifsAsThumbnails,
                           child: Image(

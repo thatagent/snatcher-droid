@@ -26,6 +26,7 @@ import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/media_loading.dart';
 import 'package:lolisnatcher/src/widgets/common/preserve_media_animations.dart';
 import 'package:lolisnatcher/src/widgets/image/custom_network_image.dart';
+import 'package:lolisnatcher/src/widgets/image/html_image.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
 
 enum ViewerStopReason {
@@ -93,6 +94,10 @@ class ImageViewerState extends State<ImageViewer> {
   final ValueNotifier<String?> stopDetails = ValueNotifier(null);
 
   final ValueNotifier<ImageProvider?> mainProvider = ValueNotifier(null);
+
+  /// Used on web instead of [mainProvider].
+  final ValueNotifier<({String src, int generation, GlobalKey key})?> mainElement = ValueNotifier(null);
+  Size? elementSize;
   ImageStreamListener? imageListener;
   ImageStream? imageStream;
   StreamSubscription<PhotoViewControllerValue>? viewStateSubscription;
@@ -113,6 +118,10 @@ class ImageViewerState extends State<ImageViewer> {
   Size? tiledSize;
 
   bool get isProviderLoaded {
+    if (kIsWeb) {
+      return elementSize != null;
+    }
+
     if (isTilingProcessing.value != false) {
       return false;
     }
@@ -276,6 +285,10 @@ class ImageViewerState extends State<ImageViewer> {
     final mQuery = MediaQuery.of(NavigationHandler.instance.navContext);
     widthLimit = settingsHandler.disableImageScaling ? null : (mQuery.size.width * mQuery.devicePixelRatio * 2).round();
 
+    if (kIsWeb) {
+      return createElement(loadGeneration: loadGeneration);
+    }
+
     final ImageProvider newProvider = await getImageProvider(
       loadGeneration: loadGeneration,
       withCaptchaCheck: withCaptchaCheck,
@@ -292,9 +305,7 @@ class ImageViewerState extends State<ImageViewer> {
       (imageInfo, syncCall) async {
         if (!_isCurrentLoad(loadGeneration)) return;
 
-        if (kIsWeb && imageInfo.image.height > WebSupport.maxTextureSize) {
-          await _prepareTilesInBrowser(loadGeneration: loadGeneration);
-        } else if (imageInfo.image.height >= settingsHandler.preloadHeight) {
+        if (imageInfo.image.height >= settingsHandler.preloadHeight) {
           await checkAndPrepareTiles(loadGeneration: loadGeneration);
         } else {
           isTilingProcessing.value = false;
@@ -327,6 +338,62 @@ class ImageViewerState extends State<ImageViewer> {
       },
     );
     imageStream!.addListener(imageListener!);
+  }
+
+  Future<void> createElement({required int loadGeneration}) async {
+    final String url = useFullImage ? widget.booruItem.fileURL : widget.booruItem.sampleURL;
+    final headers = await Tools.getFileCustomHeaders(
+      widget.booru,
+      item: widget.booruItem,
+      checkForReferer: true,
+    );
+    if (!_isCurrentLoad(loadGeneration)) return;
+
+    // Elements don't report their progress, so check what's known in advance
+    onSize(widget.booruItem.fileSize);
+    if (!_isCurrentLoad(loadGeneration)) return;
+
+    mainElement.value = (
+      src: WebSupport.mediaUrl(url, headers),
+      generation: loadGeneration,
+      key: GlobalKey(),
+    );
+  }
+
+  void onElementLoad(int loadGeneration, Size size) {
+    if (!_isCurrentLoad(loadGeneration)) return;
+
+    // Same limit as for the providers, it affects how far the image can be zoomed
+    final double width = min(
+      size.width,
+      widget.booruItem.mediaType.value.isAnimation || widget.booruItem.isNoScale.value
+          ? size.width
+          : (widthLimit ?? size.width).toDouble(),
+    );
+    elementSize = size.isEmpty ? null : Size(width, width / size.aspectRatio);
+    isLoaded.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isCurrentLoad(loadGeneration)) return;
+
+      resetZoom();
+      viewerHandler.setLoaded(widget.key, true);
+    });
+  }
+
+  Future<void> onElementError(int loadGeneration) async {
+    if (!_isCurrentLoad(loadGeneration)) return;
+
+    cancelToken ??= CancelToken();
+    final error = await NetworkImageLoader.findError(
+      useFullImage ? widget.booruItem.fileURL : widget.booruItem.sampleURL,
+      headers: await Tools.getFileCustomHeaders(
+        widget.booru,
+        item: widget.booruItem,
+        checkForReferer: true,
+      ),
+      cancelToken: cancelToken,
+    );
+    if (_isCurrentLoad(loadGeneration)) onError(error);
   }
 
   void forceLoad() {
@@ -437,7 +504,7 @@ class ImageViewerState extends State<ImageViewer> {
     // scale image only if it's not an animation, scaling is allowed, not on desktop and item is not marked as noScale
     if (!widget.booruItem.mediaType.value.isAnimation &&
         !settingsHandler.disableImageScaling &&
-        (kIsWeb || !PlatformExt.isDesktop) &&
+        !PlatformExt.isDesktop &&
         !widget.booruItem.isNoScale.value &&
         (widthLimit ?? 0) > 0) {
       // resizeimage if resolution is too high (in attempt to fix crashes if multiple very HQ images are loaded), only check by width, otherwise looooooong/thin images could look bad
@@ -527,6 +594,8 @@ class ImageViewerState extends State<ImageViewer> {
     }
 
     mainProvider.value = null;
+    mainElement.value = null;
+    elementSize = null;
 
     widget.booruItem.isNoScale.removeListener(noScaleListener);
     widget.booruItem.toggleQuality.removeListener(toggleQualityListener);
@@ -559,6 +628,7 @@ class ImageViewerState extends State<ImageViewer> {
     stopReason.dispose();
     stopDetails.dispose();
     mainProvider.dispose();
+    mainElement.dispose();
     isTilingProcessing.dispose();
   }
 
@@ -746,7 +816,24 @@ class ImageViewerState extends State<ImageViewer> {
             );
 
         if (_isCurrentLoad(loadGeneration)) {
-          _setTiles(slices, size);
+          // Adaptive tile width: cap total GPU texture memory at kMaxTileMemoryBudget
+          // Each tile decoded as: tileWidth × kMaxTextureHeight × 4 bytes (RGBA)
+          final int adaptiveWidth = kMaxTileMemoryBudget ~/ (kMaxTextureHeight * 4 * slices.length);
+          final int tileWidth = adaptiveWidth.clamp(256, widthLimit ?? 4096);
+
+          tiledProviders = slices.map((s) {
+            return ResizeImage(
+                  MemoryImage(s),
+                  width: tileWidth,
+                  policy: ResizeImagePolicy.fit,
+                  allowUpscaling: false,
+                )
+                as ImageProvider;
+          }).toList();
+          final double maxWidth = min(size.width, tileWidth.toDouble());
+          tiledSize = Size(maxWidth, maxWidth / size.aspectRatio);
+          isTiled = true;
+          isTilingProcessing.value = false;
         }
       } else {
         if (!_isCurrentLoad(loadGeneration)) {
@@ -768,77 +855,6 @@ class ImageViewerState extends State<ImageViewer> {
         s: s,
       );
       isTilingProcessing.value = false;
-    }
-  }
-
-  void _setTiles(List<Uint8List> slices, Size size) {
-    // Adaptive tile width: cap total GPU texture memory at kMaxTileMemoryBudget
-    // Each tile decoded as: tileWidth × kMaxTextureHeight × 4 bytes (RGBA)
-    final int adaptiveWidth = kMaxTileMemoryBudget ~/ (kMaxTextureHeight * 4 * slices.length);
-    final int tileWidth = adaptiveWidth.clamp(256, widthLimit ?? 4096);
-
-    tiledProviders = slices.map((s) {
-      return ResizeImage(
-            MemoryImage(s),
-            width: tileWidth,
-            policy: ResizeImagePolicy.fit,
-            allowUpscaling: false,
-          )
-          as ImageProvider;
-    }).toList();
-    final double maxWidth = min(size.width, tileWidth.toDouble());
-    tiledSize = Size(maxWidth, maxWidth / size.aspectRatio);
-    isTiled = true;
-    isTilingProcessing.value = false;
-  }
-
-  /// Browsers draw images which don't fit in a texture as black, and there is no
-  /// cached file to use in [checkAndPrepareTiles].
-  Future<void> _prepareTilesInBrowser({
-    required int loadGeneration,
-  }) async {
-    if (isTiled || isTilingProcessing.value == true) return;
-
-    isTilingProcessing.value = true;
-    try {
-      await mainProvider.value?.evict();
-
-      // usually comes from the browser's cache
-      final bytes = await NetworkImageLoader.downloadAndCache(
-        url: useFullImage ? widget.booruItem.fileURL : widget.booruItem.sampleURL,
-        cacheFolder: imageFolder,
-        fileNameExtras: widget.booruItem.fileNameExtras,
-        withCache: false,
-        headers: await Tools.getFileCustomHeaders(
-          widget.booru,
-          item: widget.booruItem,
-          checkForReferer: true,
-        ),
-        sendTimeout: null,
-        receiveTimeout: null,
-        cancelToken: cancelToken,
-        withCaptchaCheck: false,
-        chunkEvents: null,
-        onCacheDetected: null,
-      );
-      if (!_isCurrentLoad(loadGeneration)) return;
-
-      final (slices, size) = await WebSupport.sliceImage(bytes, kMaxTextureHeight);
-      if (_isCurrentLoad(loadGeneration)) {
-        _setTiles(slices, size);
-      }
-    } catch (e, s) {
-      Logger.Inst().log(
-        e,
-        'ImageViewer',
-        '_prepareTilesInBrowser',
-        LogTypes.exception,
-        s: s,
-      );
-    } finally {
-      if (_isCurrentLoad(loadGeneration)) {
-        isTilingProcessing.value = false;
-      }
     }
   }
 
@@ -919,7 +935,7 @@ class ImageViewerState extends State<ImageViewer> {
                 builder: (context, _) {
                   return MediaLoading(
                     item: widget.booruItem,
-                    hasProgress: true,
+                    hasProgress: !kIsWeb,
                     isFromCache: isFromCache.value,
                     isDone: isLoaded.value && isProviderLoaded,
                     isTooBig: blockPreloadState.isTooBig,
@@ -954,8 +970,41 @@ class ImageViewerState extends State<ImageViewer> {
                   tileMode: TileMode.decal,
                 ),
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([isLoaded, isTilingProcessing, mainProvider]),
+                  listenable: Listenable.merge([isLoaded, isTilingProcessing, mainProvider, mainElement]),
                   builder: (context, _) {
+                    final element = mainElement.value;
+                    if (element != null) {
+                      final Size screenSize = MediaQuery.sizeOf(context);
+                      final Size? size = elementSize;
+                      final Widget image = HtmlImage(
+                        element.src,
+                        // keeps the element when the image moves into PhotoView
+                        key: element.key,
+                        // relative to the screen, but PhotoView scales the image to fit
+                        blur: settingsHandler.blurImages ? 40 * (size ?? screenSize).width / screenSize.width : 0,
+                        onLoad: (size) => onElementLoad(element.generation, size),
+                        onError: () => onElementError(element.generation),
+                      );
+
+                      // Browsers show the part which is already loaded, but PhotoView needs the size
+                      // and can't change it later
+                      if (size == null) return image;
+
+                      return PhotoView.customChild(
+                        childSize: size,
+                        backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+                        customSize: screenSize,
+                        minScale: PhotoViewComputedScale.contained,
+                        maxScale: PhotoViewComputedScale.covered * 8,
+                        initialScale: PhotoViewComputedScale.contained,
+                        enableRotation: settingsHandler.allowRotation,
+                        basePosition: Alignment.center,
+                        controller: viewController,
+                        scaleStateController: scaleController,
+                        child: image,
+                      );
+                    }
+
                     return AnimatedOpacity(
                       opacity: (settingsHandler.shitDevice || isLoaded.value) ? 1 : 0,
                       duration: Duration(

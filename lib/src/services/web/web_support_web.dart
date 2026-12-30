@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show IOOverrides;
 import 'dart:js_interop';
-import 'dart:math';
-import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
 
@@ -164,24 +162,6 @@ abstract final class WebSupport {
       return size;
     } catch (_) {
       return fallback;
-    }
-  }
-
-  /// Cuts the image into parts of its full width, from top to bottom. Also returns
-  /// the size of the whole image.
-  static Future<(List<Uint8List> slices, Size size)> sliceImage(Uint8List bytes, int sliceHeight) async {
-    final bitmap = await web.window.createImageBitmap(web.Blob([bytes.toJS].toJS)).toDart;
-    try {
-      final slices = <Uint8List>[];
-      for (var top = 0; top < bitmap.height; top += sliceHeight) {
-        final canvas = web.OffscreenCanvas(bitmap.width, min(sliceHeight, bitmap.height - top));
-        (canvas.getContext('2d')! as web.OffscreenCanvasRenderingContext2D).drawImage(bitmap, 0, -top);
-        final blob = await canvas.convertToBlob(web.ImageEncodeOptions(type: 'image/jpeg', quality: 0.95)).toDart;
-        slices.add((await blob.arrayBuffer().toDart).toDart.asUint8List());
-      }
-      return (slices, Size(bitmap.width.toDouble(), bitmap.height.toDouble()));
-    } finally {
-      bitmap.close();
     }
   }
 

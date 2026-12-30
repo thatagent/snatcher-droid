@@ -268,9 +268,12 @@ void main() {
       expect(await status({'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'image'}), 403);
       expect(await status({'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate'}), 403);
       expect(await status({'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'iframe'}), 403);
+      expect(await status({'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate'}), 403);
       expect(received, isEmpty);
 
       expect(await status({'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'video'}), 200);
+      // Browser extensions
+      expect(await status({'sec-fetch-site': 'none', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty'}), 200);
       expect(await status({'referer': 'http://127.0.0.1:${server.port}/'}), 200);
       final allowed = await send(path, headers: {'origin': 'https://app.example.com', 'sec-fetch-site': 'cross-site'});
       expect(allowed.status, 200);
