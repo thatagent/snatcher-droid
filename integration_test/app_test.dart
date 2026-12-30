@@ -154,14 +154,15 @@ extension on WidgetTester {
       }
       await pump(const Duration(milliseconds: 100));
     }
-    // ignore: avoid_print
-    print('OK ${watch.elapsedMilliseconds} ms: $what');
+    log('OK ${watch.elapsedMilliseconds} ms: $what');
   }
+
+  // ignore: avoid_print
+  void log(String text) => print(text);
 
   Future<void> screenshot(String name) async {
     await pump(const Duration(seconds: 1));
-    // ignore: avoid_print
-    print('SCREENSHOT $name');
+    log('SCREENSHOT $name');
     if (_dir.isEmpty) return;
 
     final watch = Stopwatch()..start();
@@ -170,10 +171,17 @@ extension on WidgetTester {
     }
   }
 
-  int shownImages(Finder parent) =>
-      widgetList<RawImage>(find.descendant(of: parent, matching: find.byType(RawImage)))
-          .where((i) => i.image != null)
-          .length;
+  Rect get screen => Offset.zero & (view.physicalSize / view.devicePixelRatio);
+
+  /// Finders which skip what's offstage don't work with some of the app's lists, and [tap] uses these.
+  Future<void> tapOn(Finder finder) {
+    final box = finder.evaluate().single.renderObject! as RenderBox;
+    return tapAt(box.localToGlobal(box.size.center(Offset.zero)));
+  }
+
+  int shownImages(Finder parent) => widgetList<RawImage>(
+    find.descendant(of: parent, matching: find.byType(RawImage, skipOffstage: false), skipOffstage: false),
+  ).where((i) => i.image != null).length;
 }
 
 void _defineTests() {
@@ -195,21 +203,34 @@ void _defineTests() {
       }),
     );
 
-    app.main();
-    await tester.waitFor('thumbnails', () => tester.shownImages(find.byType(Thumbnail)) >= 6, seconds: 600);
+    // Errors of the app are only printed, because it also has to work after them. They are
+    // normal without a connection, for example.
+    final onError = FlutterError.onError;
+    final errorBuilder = ErrorWidget.builder;
+    runZonedGuarded(app.main, (e, s) => tester.log('APP ERROR $e\n$s'));
+    FlutterError.onError = (details) {
+      tester.log('APP ERROR ${details.exceptionAsString()}\n${details.stack}');
+      if (details.library == 'Flutter test framework') onError?.call(details);
+    };
+
+    await tester.waitFor(
+      'thumbnails',
+      () => tester.shownImages(find.byType(Thumbnail, skipOffstage: false)) >= 6,
+      seconds: 600,
+    );
     final tab = SearchHandler.instance.currentTab;
     final items = tab.booruHandler.filteredFetched.value;
     expect(items, hasLength(16));
     await tester.screenshot('1-grid');
 
     // Viewer
-    await tester.tap(find.byType(Thumbnail).first);
+    await tester.tapOn(find.byType(Thumbnail, skipOffstage: false).first);
     BooruItem? current() => ViewerHandler.instance.current.value;
     ImageViewerState image() => tester.state(
-      find.byWidgetPredicate((w) => w is ImageViewer && w.booruItem == current()).first,
+      find.byWidgetPredicate((w) => w is ImageViewer && w.booruItem == current(), skipOffstage: false).first,
     );
     VideoPlayerControllerValue? video() {
-      final viewers = find.byWidgetPredicate((w) => w is VideoViewer && w.booruItem == current());
+      final viewers = find.byWidgetPredicate((w) => w is VideoViewer && w.booruItem == current(), skipOffstage: false);
       if (viewers.evaluate().isEmpty) return null;
 
       final value = tester.state<VideoViewerState>(viewers.first).videoController.value?.value;
@@ -220,7 +241,7 @@ void _defineTests() {
     await tester.screenshot('2-image');
 
     Future<void> next(int index) async {
-      await tester.fling(find.byType(MaterialApp).first, const Offset(-300, 0), 1500);
+      await tester.flingFrom(tester.screen.center, const Offset(-300, 0), 1500);
       await tester.waitFor('item $index', () => current() == items[index]);
     }
 
@@ -247,7 +268,7 @@ void _defineTests() {
 
     Future<void> closeViewer() async {
       Navigator.of(NavigationHandler.instance.navContext).pop();
-      await tester.waitFor('grid', () => find.byType(PreloadPageView).evaluate().isEmpty);
+      await tester.waitFor('grid', () => find.byType(PreloadPageView, skipOffstage: false).evaluate().isEmpty);
       await tester.pump(const Duration(seconds: 1));
     }
 
@@ -264,7 +285,7 @@ void _defineTests() {
           fvp.registerWith();
       }
       SettingsHandler.instance.videoBackendMode = mode;
-      await tester.tap(find.byType(Thumbnail).at(1));
+      await tester.tapOn(find.byType(Thumbnail, skipOffstage: false).at(1));
       await tester.waitFor('video in viewer', () => current() == items[1]);
       await checkVideo('5-${mode.name}-mp4');
       if (!mode.isNormal) {
@@ -329,7 +350,7 @@ void _defineTests() {
     ]) {
       final navigator = Navigator.of(NavigationHandler.instance.navContext);
       unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => page)));
-      await tester.waitFor('$page', () => find.byWidget(page).evaluate().isNotEmpty);
+      await tester.waitFor('$page', () => find.byWidget(page, skipOffstage: false).evaluate().isNotEmpty);
       await tester.pump(const Duration(seconds: 1));
       if (page is SaveCachePage || page is BackupRestorePage) await tester.screenshot('6-$page');
       navigator.pop();
@@ -342,6 +363,8 @@ void _defineTests() {
     expect(File('${config.path}store.db').existsSync(), isTrue);
     await tester.screenshot('7-end');
     await site.close(force: true);
+    FlutterError.onError = onError;
+    ErrorWidget.builder = errorBuilder;
   }, timeout: const Timeout(Duration(minutes: 40)));
 
   // ignore: avoid_print

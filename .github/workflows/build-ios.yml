@@ -24,12 +24,7 @@ concurrency:
 
 jobs:
   build:
-    # GitHub sometimes has no ARM Macs left and cancels the job after 15 minutes
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-26, macos-26-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macrunner
     timeout-minutes: 60
 
     steps:
@@ -43,6 +38,13 @@ jobs:
         with:
           flutter-version-file: pubspec.yaml
           cache: true
+
+      - name: Show versions
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          pod --version
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
@@ -70,11 +72,7 @@ jobs:
           overwrite: true
 
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-26, macos-26-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macrunner
     timeout-minutes: 90
 
     steps:
@@ -99,5 +97,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ios-test-${{ matrix.runner }}
+          name: ios-test
           path: build/ios_test
