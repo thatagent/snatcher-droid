@@ -235,9 +235,8 @@ class WebServer {
     } catch (e, s) {
       // Expected when the browser cancels a download.
       if (e is! SocketException && e is! HttpException) stderr.writeln('Request failed: $e\n$s');
-      try {
-        await response.close();
-      } catch (_) {}
+      // Does nothing if a part of the response was already sent.
+      await _sendError(response, HttpStatus.badGateway, 'Request failed: ${_describe(e)}');
     }
   }
 
@@ -375,16 +374,30 @@ class WebServer {
     try {
       response
         ..statusCode = status
+        ..reasonPhrase = ''
+        ..contentLength = -1
+        ..headers.removeAll(HttpHeaders.contentEncodingHeader)
         ..headers.contentType = ContentType.text
         ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
         ..headers.set(GatewayProtocol.errorHeader, '1')
         ..write(message);
-      await response.close();
     } catch (_) {
       // Headers were already sent or the browser is gone.
     }
+    try {
+      await response.close();
+    } catch (_) {}
   }
 }
+
+/// Without the URL, which HttpException.toString() contains.
+String _describe(Object error) => switch (error) {
+  SocketException(:final message, :final osError) => osError?.message ?? message,
+  HandshakeException(:final message, :final osError) => osError?.message ?? message,
+  HttpException(:final message) => message,
+  FormatException(:final message) => message,
+  _ => '${error.runtimeType}',
+};
 
 /// Asks for a password once and remembers it with a signed cookie, which stays
 /// valid when the server restarts and stops being so when the password changes.
@@ -589,7 +602,8 @@ class Gateway {
     for (var redirects = 0; ; redirects++) {
       final hasBody = method != 'GET' && method != 'HEAD';
       final upstream = await _send(method, uri, headers, hasBody ? request : null);
-      final location = upstream.headers.value(HttpHeaders.locationHeader);
+      // Not value(), which throws if a site sends the same header twice.
+      final location = upstream.headers[HttpHeaders.locationHeader]?.first;
       // Same rules as HttpClient, which native builds use: with a body only 303
       // is followed, so that the app can see cookies set by a login form.
       final isRedirect =
@@ -659,14 +673,7 @@ class Gateway {
     } on GatewayException {
       rethrow;
     } catch (e) {
-      final message = switch (e) {
-        SocketException(:final message, :final osError) => osError?.message ?? message,
-        HandshakeException(:final message, :final osError) => osError?.message ?? message,
-        HttpException(:final message) => message,
-        FormatException(:final message) => message,
-        _ => '${e.runtimeType}',
-      };
-      throw GatewayException(HttpStatus.badGateway, 'Failed to reach ${uri.host}: $message');
+      throw GatewayException(HttpStatus.badGateway, 'Failed to reach ${uri.host}: ${_describe(e)}');
     }
   }
 
@@ -674,14 +681,21 @@ class Gateway {
     response
       ..statusCode = upstream.statusCode
       ..reasonPhrase = upstream.reasonPhrase
-      ..contentLength = upstream.contentLength;
+      // The length of a 304 is the one of the file, but it has no body.
+      ..contentLength = upstream.statusCode == HttpStatus.notModified ? -1 : upstream.contentLength;
     upstream.headers.forEach((name, values) {
-      if (_copiedResponseHeaders.contains(name)) response.headers.set(name, values);
+      if (!_copiedResponseHeaders.contains(name)) return;
+      try {
+        response.headers.set(name, values);
+      } on FormatException {
+        // Sites can send characters which aren't allowed here, i.e. in file names.
+        response.headers.removeAll(name);
+      }
     });
     final cookies = upstream.headers[HttpHeaders.setCookieHeader];
     if (cookies != null) response.headers.set(GatewayProtocol.setCookieHeader, GatewayProtocol.encodeList(cookies));
-    if (upstream.headers.value(HttpHeaders.cacheControlHeader) == null &&
-        upstream.headers.value(HttpHeaders.expiresHeader) == null) {
+    if (upstream.headers[HttpHeaders.cacheControlHeader] == null &&
+        upstream.headers[HttpHeaders.expiresHeader] == null) {
       // Without it browsers guess how long to keep the response.
       response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
     }

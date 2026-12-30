@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:dio/dio.dart';
@@ -29,7 +30,7 @@ class _BooruFaviconCacheKey {
   factory _BooruFaviconCacheKey.fromWidget(BooruFavicon widget) {
     final baseUrl = widget.booru?.baseURL?.trim() ?? '';
     return _BooruFaviconCacheKey(
-      url: (widget.booru?.faviconURL ?? widget.customFaviconUrl ?? '').trim(),
+      url: _reachableUrl((widget.booru?.faviconURL ?? widget.customFaviconUrl ?? '').trim()),
       baseUrl: baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
       booruName: widget.booru?.name?.trim() ?? '',
       booruType: widget.booru?.type?.name ?? '',
@@ -37,6 +38,12 @@ class _BooruFaviconCacheKey {
       userId: widget.booru?.userID ?? '',
       pixelSize: (widget.size * 5).round(),
     );
+  }
+
+  /// The site itself often asks servers for a captcha, which can't be solved on
+  /// web, but the host of its api has the same icon.
+  static String _reachableUrl(String url) {
+    return kIsWeb ? url.replaceFirst('https://rule34.xxx/', 'https://api.rule34.xxx/') : url;
   }
 
   final String url;

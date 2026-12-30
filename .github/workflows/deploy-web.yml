@@ -54,16 +54,6 @@ jobs:
           LS_WEB_PASSWORD: ${{ secrets.LS_WEB_PASSWORD }}
         run: flyctl secrets set --app "$APP" --stage "LS_WEB_PASSWORD=$LS_WEB_PASSWORD"
 
-      - name: Probe boorus (before, temporary)
-        continue-on-error: true
-        env:
-          LS_WEB_PASSWORD: ${{ secrets.LS_WEB_PASSWORD }}
-        run: |
-          jar=$(mktemp)
-          curl -s -o /dev/null -w 'login %{http_code}\n' -c "$jar" --data-urlencode "password=$LS_WEB_PASSWORD" "https://$APP.fly.dev/"
-          bash .github/scripts/probe.sh "https://$APP.fly.dev" "$jar"
-          rm -f "$jar"
-
       - name: Deploy
         run: flyctl deploy --app "$APP" --remote-only --ha=false --yes
 
@@ -92,12 +82,13 @@ jobs:
           done
           echo "Deployed to https://$APP.fly.dev/" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Probe boorus (after, temporary)
-        continue-on-error: true
+      - name: Check a response with repeated headers (temporary)
         env:
           LS_WEB_PASSWORD: ${{ secrets.LS_WEB_PASSWORD }}
         run: |
           jar=$(mktemp)
-          curl -s -o /dev/null -w 'login %{http_code}\n' -c "$jar" --data-urlencode "password=$LS_WEB_PASSWORD" "https://$APP.fly.dev/"
-          bash .github/scripts/probe.sh "https://$APP.fly.dev" "$jar"
+          curl -s -o /dev/null -c "$jar" --data-urlencode "password=$LS_WEB_PASSWORD" "https://$APP.fly.dev/"
+          for url in 'https://httpbin.org/response-headers?Cache-Control=max-age%3D60&Cache-Control=public' 'https://httpbingo.org/response-headers?Cache-Control=max-age%3D60&Cache-Control=public' https://api.rule34.xxx/favicon.ico; do
+            curl -s -m 30 -b "$jar" -o /dev/null -w "%{http_code} %{size_download} $url\n" -G --data-urlencode "url=$url" -H 'sec-fetch-site: same-origin' "https://$APP.fly.dev/proxy" || true
+          done
           rm -f "$jar"

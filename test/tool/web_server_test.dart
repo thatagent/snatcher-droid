@@ -41,6 +41,11 @@ void main() {
         case '/cached':
           response.statusCode = HttpStatus.notModified;
           await response.close();
+        case '/raw':
+          final socket = await response.detachSocket(writeHeaders: false);
+          socket.write(Uri.decodeComponent(request.uri.query));
+          await socket.flush();
+          await socket.close();
         case '/headers':
           response.headers
             ..set('content-security-policy', 'x')
@@ -218,6 +223,30 @@ void main() {
       expect((await proxy(siteUrl('/cached'))).status, 304);
       final head = await proxy(siteUrl('/echo'), method: 'HEAD');
       expect((head.status, head.body), (200, ''));
+    });
+
+    test('passes on unusual responses', () async {
+      await start();
+      Future<_Response> raw(String head, [String body = '']) =>
+          proxy('${siteUrl('/raw')}?${Uri.encodeComponent('HTTP/1.1 ${head.replaceAll('\n', '\r\n')}\r\n\r\n$body')}');
+
+      // Default of nginx's "expires" together with "add_header Cache-Control"
+      final repeated = await raw(
+        '200 OK\nCache-Control: max-age=60\nCache-Control: public\nExpires: 0\nExpires: 0\nContent-Length: 5',
+        'image',
+      );
+      expect((repeated.status, repeated.body), (200, 'image'));
+      expect(repeated.headers['cache-control']!.join(', '), 'max-age=60, public');
+
+      final notModified = await raw('304 Not Modified\nETag: "a"\nContent-Length: 5');
+      expect((notModified.status, notModified.body), (304, ''));
+
+      final fileName = await raw(
+        '200 OK\nContent-Disposition: inline; filename="\u00e9.jpg"\nContent-Length: 5',
+        'image',
+      );
+      expect((fileName.status, fileName.body), (200, 'image'));
+      expect(fileName.headers['content-disposition'], isNull);
     });
 
     test('responses can not affect the origin of the page', () async {
