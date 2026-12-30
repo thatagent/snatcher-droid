@@ -64,7 +64,26 @@ dart run tool/web_server.dart --allowed-host booru.example.com
 ```
 
 > [!WARNING]
-> There is no login. Everyone who can open the page can send requests through your computer, so add authentication (i.e. in a reverse proxy) before exposing it to the internet. Browsers also limit some features, such as copying to the clipboard, to `https` and `localhost`.
+> Without a password everyone who can open the page can send requests through your computer. Always set one before exposing the server to the internet, see below. Browsers also limit some features, such as copying to the clipboard, to `https` and `localhost`.
+
+To ask for a password, set `LS_WEB_PASSWORD` (at least 12 characters). `--allowed-host` isn't needed then:
+
+```bash
+LS_WEB_PASSWORD='...' dart run tool/web_server.dart --host 0.0.0.0
+```
+
+#### Hosting
+
+The `Dockerfile` builds an image with the app and the server. It works with any host which can run containers and provides `https`, and doesn't start without a password:
+
+```bash
+docker build -t snatcher-web .
+docker run -p 8080:8080 -e LS_WEB_PASSWORD='...' snatcher-web
+```
+
+The server stores nothing, so it doesn't need a volume and can be stopped while nobody uses it. All images and videos pass through it, so look at the price of traffic when choosing a host. Set `PORT` if the host expects another port than 8080.
+
+#### Data and limitations
 
 Settings, booru configs and the database are stored in the browser and belong to the address the app was opened with. Use `Settings > Backup and restore` to move them, backups are compatible with the Android version.
 
@@ -75,7 +94,9 @@ Not available on web:
 - Media cache settings, the browser manages its cache itself
 - Alternative video players: only formats supported by the browser can be played
 
-To debug with hot reload, run the server for the requests only, and tell the app where it is:
+#### Debugging
+
+For hot reload, run the server for the requests only, and tell the app where it is:
 
 ```bash
 dart run tool/web_server.dart --port 8081 --dir web --allowed-origin http://localhost:8080

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lolisnatcher/src/services/web/gateway_protocol.dart';
@@ -68,6 +69,7 @@ void main() {
     bool allowPrivate = false,
     Set<String> allowedHosts = const {},
     Set<String> allowedOrigins = const {},
+    String? password,
   }) async {
     server = await WebServer.start(
       WebServerConfig(
@@ -77,6 +79,7 @@ void main() {
         allowPrivate: allowPrivate,
         allowedHosts: allowedHosts,
         allowedOrigins: allowedOrigins,
+        password: password,
       ),
     );
   }
@@ -275,6 +278,90 @@ void main() {
     });
   });
 
+  group('login', () {
+    const password = 'correct horse & battery';
+    const page = {'accept': 'text/html,*/*'};
+
+    Future<_Response> logIn(String value, {Map<String, String> headers = const {}}) =>
+        send('/', method: 'POST', headers: headers, body: 'password=${Uri.encodeQueryComponent(value)}');
+
+    String sessionOf(_Response response) => response.headers.value('set-cookie')!.split(';').first;
+
+    test('nothing is reachable without it', () async {
+      await start(password: password);
+      final form = await send('/', headers: page);
+      expect(form.status, 401);
+      expect(form.body, contains('type="password"'));
+
+      expect((await send('/index.html')).body, isNot(contains('<html>')));
+      expect((await send('/proxy')).status, 401);
+      final response = await proxy(siteUrl('/echo'), headers: {'sec-fetch-site': 'same-origin', ...page});
+      expect(response.status, 401);
+      expect(response.headers.value(GatewayProtocol.errorHeader), isNotNull);
+      expect(received, isEmpty);
+    });
+
+    test('the password opens the page and the gateway', () async {
+      await start(password: password);
+      final login = await logIn(password);
+      expect(login.status, 303);
+      expect(login.headers.value('location'), './');
+      expect(login.headers.value('set-cookie'), allOf(contains('HttpOnly'), isNot(contains('Secure'))));
+
+      // Other cookies of the same host can be anything
+      final session = {'cookie': 'a="b c; =; ${sessionOf(login)}'};
+      expect((await send('/', headers: {...page, ...session})).body, '<html></html>');
+      expect((await proxy(siteUrl('/echo'), headers: session)).status, 200);
+      expect(received.single.headers.value('cookie'), isNull);
+    });
+
+    test('is not limited to known host names', () async {
+      await start(password: password);
+      final login = await logIn(password, headers: {'host': 'example.com', 'x-forwarded-proto': 'https'});
+      expect(login.status, 303);
+      expect(login.headers.value('set-cookie'), contains('Secure'));
+    });
+
+    test('rejects wrong passwords and slows down guessing', () async {
+      await start(password: password);
+      final responses = await Future.wait([for (var i = 0; i < 20; i++) logIn('wrong $i')]);
+      expect(responses.map((r) => r.status).toSet(), {401, 429});
+      expect(responses.where((r) => r.status == 401).length, lessThanOrEqualTo(5));
+      expect(responses.every((r) => r.headers.value('set-cookie') == null), isTrue);
+
+      expect((await logIn('')).status, 401);
+      expect((await send('/', method: 'POST', body: 'password=%ff%')).status, 401);
+      expect((await send('/', method: 'POST', body: 'password=${'a' * 100000}')).status, 401);
+      expect((await logIn(password)).status, 303);
+    });
+
+    test('rejects forged and outdated sessions', () async {
+      await start(password: password);
+      final session = sessionOf(await logIn(password));
+      final [expires, signature] = session.split('=').last.split('.');
+      final past = DateTime.now().millisecondsSinceEpoch - 1000;
+      final pastSignature = Hmac(sha256, utf8.encode(password)).convert(utf8.encode('losn_session:$past'));
+      for (final value in [
+        '',
+        '.',
+        expires,
+        '$expires.',
+        '${int.parse(expires) + 1}.$signature',
+        '$expires.${signature.replaceRange(0, 1, signature[0] == '0' ? '1' : '0')}',
+        '$past.$pastSignature',
+      ]) {
+        expect((await send('/', headers: {'cookie': 'losn_session=$value'})).status, 401, reason: value);
+      }
+
+      await server.close();
+      await start(password: 'another password');
+      expect((await send('/', headers: {'cookie': session})).status, 401);
+      await server.close();
+      await start(password: password);
+      expect((await send('/', headers: {'cookie': session})).status, 200);
+    });
+  });
+
   test('isPrivateAddress', () async {
     await start();
     bool isPrivate(String address) => isPrivateAddress(InternetAddress(address));
@@ -316,5 +403,15 @@ void main() {
     ]) {
       expect(() => WebServerConfig.fromArgs(args), throwsFormatException, reason: '$args');
     }
+
+    WebServerConfig withPassword(String password, [List<String> args = const []]) =>
+        WebServerConfig.fromArgs(args, environment: {'LS_WEB_PASSWORD': password});
+    expect(withPassword('').password, isNull);
+    expect(withPassword('long enough password').password, 'long enough password');
+    expect(() => withPassword('short'), throwsFormatException);
+    expect(
+      () => withPassword('long enough password', ['--allowed-origin', 'https://a.example']),
+      throwsFormatException,
+    );
   });
 }

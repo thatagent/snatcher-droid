@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:lolisnatcher/src/services/web/gateway_protocol.dart';
 import 'package:path/path.dart' as p;
 
-const _usage = '''
+const _usage =
+    '''
 Serves the web build together with the gateway it uses to reach boorus.
 
 Usage: dart run tool/web_server.dart [options]
@@ -20,6 +22,10 @@ Usage: dart run tool/web_server.dart [options]
   --allow-private           Let the gateway reach private network addresses.
                             Always on when listening on a loopback address.
   --help                    Show this help
+
+Environment variables:
+  LS_WEB_PASSWORD           Ask for this password before serving anything.
+                            Needs at least ${LoginGate.minPasswordLength} characters.
 ''';
 
 Future<void> main(List<String> args) async {
@@ -29,7 +35,7 @@ Future<void> main(List<String> args) async {
       stdout.write(_usage);
       return;
     }
-    config = WebServerConfig.fromArgs(args);
+    config = WebServerConfig.fromArgs(args, environment: Platform.environment);
   } on FormatException catch (e) {
     stderr
       ..writeln(e.message)
@@ -61,10 +67,10 @@ Future<void> main(List<String> args) async {
   };
   stdout.writeln('LoliSnatcher is available at http://$host:${server.port}/');
   if (isAny) stdout.writeln('Other devices can use the IP address of this computer instead of localhost.');
-  if (!server.address.isLoopback) {
+  if (!server.address.isLoopback && config.password == null) {
     stdout.writeln(
       'Warning: everyone who can reach this address can send requests to the internet through this computer. '
-      'Put it behind a server with authentication before exposing it outside of a trusted network.',
+      'Set LS_WEB_PASSWORD before exposing it outside of a trusted network.',
     );
   }
 
@@ -87,9 +93,10 @@ class WebServerConfig {
     this.allowedHosts = const {},
     this.allowedOrigins = const {},
     this.allowPrivate = false,
+    this.password,
   });
 
-  factory WebServerConfig.fromArgs(List<String> args) {
+  factory WebServerConfig.fromArgs(List<String> args, {Map<String, String> environment = const {}}) {
     var host = '127.0.0.1';
     var port = 8080;
     var directory = 'build/web';
@@ -130,6 +137,18 @@ class WebServerConfig {
           throw FormatException('Unknown option: ${args[i]}');
       }
     }
+
+    // Not an option, because other users of the computer can see those.
+    final password = environment['LS_WEB_PASSWORD'] ?? '';
+    if (password.isNotEmpty) {
+      if (password.length < LoginGate.minPasswordLength) {
+        throw const FormatException('LS_WEB_PASSWORD needs at least ${LoginGate.minPasswordLength} characters');
+      }
+      if (allowedOrigins.isNotEmpty) {
+        // The session cookie isn't sent by pages of another origin.
+        throw const FormatException('--allowed-origin does not work together with LS_WEB_PASSWORD');
+      }
+    }
     return WebServerConfig(
       host: host,
       port: port,
@@ -137,6 +156,7 @@ class WebServerConfig {
       allowedHosts: allowedHosts,
       allowedOrigins: allowedOrigins,
       allowPrivate: allowPrivate,
+      password: password.isEmpty ? null : password,
     );
   }
 
@@ -146,12 +166,17 @@ class WebServerConfig {
   final Set<String> allowedHosts;
   final Set<String> allowedOrigins;
   final bool allowPrivate;
+  final String? password;
 }
 
 class WebServer {
   WebServer._(this._config, this._server) {
     final allowPrivate = _config.allowPrivate || _server.address.isLoopback;
     _gateway = Gateway(allowPrivate: allowPrivate);
+    _login = switch (_config.password) {
+      null => null,
+      final password => LoginGate(password),
+    };
     _server
       ..autoCompress = true
       ..defaultResponseHeaders.clear()
@@ -166,6 +191,7 @@ class WebServer {
   final WebServerConfig _config;
   final HttpServer _server;
   late final Gateway _gateway;
+  late final LoginGate? _login;
   late final StreamSubscription<HttpRequest> _subscription;
 
   InternetAddress get address => _server.address;
@@ -180,15 +206,26 @@ class WebServer {
   Future<void> _handle(HttpRequest request) async {
     final response = request.response;
     try {
-      if (!_isAllowedHost(request.headers.host)) {
+      final login = _login;
+      if (login == null && !_isAllowedHost(request.headers.host)) {
         // Otherwise any site could point its domain here and act as this page.
+        // It wouldn't have the session cookie, so a password is enough as well.
         return await _sendError(
           response,
           HttpStatus.misdirectedRequest,
           'Unknown host "${request.headers.host}". Start the server with --allowed-host to allow it.',
         );
       }
-      if (request.uri.path == '/${GatewayProtocol.path}') {
+      final isGateway = request.uri.path == '/${GatewayProtocol.path}';
+      if (login != null) {
+        if (!isGateway && request.method == 'POST') return await login.submit(request);
+        if (!login.isLoggedIn(request)) {
+          final isPage = !isGateway && (request.headers.value('accept')?.contains('text/html') ?? false);
+          if (isPage) return await login.showForm(response);
+          return await _sendError(response, HttpStatus.unauthorized, 'Reload the page to log in again');
+        }
+      }
+      if (isGateway) {
         await _handleGateway(request);
       } else {
         await _serveFile(request);
@@ -346,6 +383,124 @@ class WebServer {
     } catch (_) {
       // Headers were already sent or the browser is gone.
     }
+  }
+}
+
+/// Asks for a password once and remembers it with a signed cookie, which stays
+/// valid when the server restarts and stops being so when the password changes.
+class LoginGate {
+  LoginGate(String password) : _password = _hash(password), _signer = Hmac(sha256, utf8.encode(password));
+
+  static const minPasswordLength = 12;
+  static const _cookie = 'losn_session';
+  static const _lifetime = Duration(days: 90);
+  static const _maxBody = 4096;
+
+  /// Together with [_failureDelay] it limits how fast passwords can be guessed.
+  static const _maxPendingFailures = 5;
+  static const _failureDelay = Duration(seconds: 1);
+
+  final Digest _password;
+  final Hmac _signer;
+  var _pendingFailures = 0;
+
+  static Digest _hash(String value) => sha256.convert(utf8.encode(value));
+
+  Digest _sign(int expires) => _signer.convert(utf8.encode('$_cookie:$expires'));
+
+  bool isLoggedIn(HttpRequest request) {
+    // HttpRequest.cookies throws if any other cookie of this host is malformed.
+    final cookies = (request.headers[HttpHeaders.cookieHeader] ?? const []).expand((v) => v.split(';'));
+    for (final cookie in cookies) {
+      final [name, ...rest] = cookie.trim().split('=');
+      if (name != _cookie || rest.length != 1) continue;
+      final [expiry, ...signature] = rest.single.split('.');
+      final expires = int.tryParse(expiry);
+      if (expires == null || signature.length != 1) continue;
+      // Comparing the hashes takes the same time wherever they start to differ.
+      if (_hash(signature.single) == _hash('${_sign(expires)}') && expires > DateTime.now().millisecondsSinceEpoch) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> submit(HttpRequest request) async {
+    final response = request.response;
+    if (_pendingFailures >= _maxPendingFailures) {
+      return showForm(response, status: HttpStatus.tooManyRequests, error: 'Too many attempts, try again later');
+    }
+    if (_hash(await _readPassword(request)) != _password) {
+      _pendingFailures++;
+      await Future<void>.delayed(_failureDelay);
+      _pendingFailures--;
+      return showForm(response, error: 'Wrong password');
+    }
+
+    final expires = DateTime.now().add(_lifetime).millisecondsSinceEpoch;
+    final isSecure = request.headers.value('x-forwarded-proto') == 'https';
+    response
+      ..statusCode = HttpStatus.seeOther
+      ..headers.set(HttpHeaders.locationHeader, './')
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+      ..headers.set(
+        HttpHeaders.setCookieHeader,
+        '$_cookie=$expires.${_sign(expires)}; Path=/; Max-Age=${_lifetime.inSeconds}; '
+        'HttpOnly; SameSite=Lax${isSecure ? '; Secure' : ''}',
+      );
+    await response.close();
+  }
+
+  static Future<String> _readPassword(HttpRequest request) async {
+    final body = <int>[];
+    await for (final chunk in request) {
+      body.addAll(chunk);
+      if (body.length > _maxBody) return '';
+    }
+    try {
+      return Uri.parse('?${utf8.decode(body)}').queryParameters['password'] ?? '';
+    } on FormatException {
+      return '';
+    }
+  }
+
+  Future<void> showForm(HttpResponse response, {int status = HttpStatus.unauthorized, String error = ''}) async {
+    response
+      ..statusCode = status
+      ..headers.contentType = ContentType.html
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+      ..headers.set(
+        'content-security-policy',
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+      )
+      ..write('''
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LoliSnatcher</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1a1112; color: #f0dedf; font: 16px system-ui, sans-serif; }
+  form { display: grid; gap: 12px; width: min(300px, 85vw); }
+  h1 { margin: 0; font-size: 22px; }
+  input, button { font: inherit; padding: 12px; border-radius: 8px; border: 1px solid #847374; background: #271d1e; color: inherit; }
+  button { background: #723342; border-color: #723342; cursor: pointer; }
+  p { margin: 0; min-height: 1.3em; color: #ffb4ab; }
+</style>
+</head>
+<body>
+<form method="post">
+  <h1>LoliSnatcher</h1>
+  <input type="password" name="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required autofocus>
+  <button>Log in</button>
+  <p role="alert">$error</p>
+</form>
+</body>
+</html>
+''');
+    await response.close();
   }
 }
 

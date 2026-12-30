@@ -80,7 +80,7 @@ abstract final class WebSupport {
     );
     try {
       final response = await web.window
-          .fetch('$uri'.toJS, web.RequestInit(cache: 'no-store', credentials: 'omit'))
+          .fetch('$uri'.toJS, web.RequestInit(cache: 'no-store', credentials: 'same-origin'))
           .toDart
           .timeout(const Duration(seconds: 10));
       final info = jsonDecode((await response.text().toDart).toDart);
