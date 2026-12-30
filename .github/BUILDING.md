@@ -123,7 +123,7 @@ cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
 (cd build/ipa && zip -qry LoliSnatcher.ipa Payload)
 ```
 
-Without a Mac, let GitHub do it: `.github/workflows/build-ios.yml` builds the `.ipa` and attaches it to the run (`Actions > Build iOS`). To use it in a fork, change the branch in the workflow.
+Without a Mac, let GitHub do it: `.github/workflows/build-ios.yml` builds the `.ipa` and attaches it to the run (`Actions > Build iOS`). To use it in a fork, change the branch in the workflow, and `runs-on` to `macos-26-intel` or another Mac that's available to it.
 
 #### Installing
 
@@ -131,16 +131,17 @@ The `.ipa` isn't signed, and iOS only runs signed apps. These tools sign it with
 
 #### Data and limitations
 
-Snatched files are in the `Files` app under `On My iPhone > LoliSnatcher > Pictures`, unless another folder is chosen in `Settings > Snatching and caching`. Backups are compatible with the Android and web versions.
+Snatched files are in the `Files` app under `On My iPhone > LoliSnatcher > Pictures`. Backups are compatible with the Android and web versions.
 
 Different from Android:
 - Restarting only closes the app, iOS doesn't let it open itself again
 - The volume buttons can't be used for scrolling
 - iOS pauses downloads soon after the app was left
+- Snatched files can't be saved to another folder
 
 #### Testing
 
-`integration_test/run_ios.sh` starts the app in a simulator with a local site and checks the grid, the viewer, videos, snatching and all settings pages. Screenshots are saved to `build/ios_test`. The workflow runs it, too.
+`integration_test/run_ios.sh` starts the app in a simulator with a local site and checks the grid, the viewer, videos, snatching, backups and all settings pages. Screenshots are saved to `build/ios_test`. The workflow runs it, too.
 
 ## Running in Debug Mode
 

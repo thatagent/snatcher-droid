@@ -33,6 +33,7 @@ import 'package:lolisnatcher/src/pages/settings/tags_filters_page.dart';
 import 'package:lolisnatcher/src/pages/settings/theme_page.dart';
 import 'package:lolisnatcher/src/pages/settings/user_interface_page.dart';
 import 'package:lolisnatcher/src/pages/settings/video_page.dart';
+import 'package:lolisnatcher/src/services/database_backup_service.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/widgets/image/image_viewer.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
@@ -422,7 +423,45 @@ void _defineTests() {
       expect(File('${config.path}store.db').existsSync(), isTrue);
     });
 
-    await tester.screenshot('7-end');
+    if (Platform.isIOS) {
+      await part('backup', () async {
+        final folder = Directory('${(await getApplicationDocumentsDirectory()).path}/Backup');
+        await folder.create();
+        final path = await ServiceHandler.platform.invokeMethod<String>('rememberFolder', {'uri': folder.path});
+        settings.backupPath = path!;
+        final navigator = Navigator.of(NavigationHandler.instance.navContext);
+        unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const BackupRestorePage())));
+        await tester.pump(const Duration(seconds: 1));
+        final texts = loc.settings.backupAndRestore;
+        for (final (button, name) in [
+          (texts.backupSettings, 'settings.json'),
+          (texts.backupBoorus, 'boorus.json'),
+          (texts.backupDatabase, 'store.db'),
+        ]) {
+          final file = File('${folder.path}/$name');
+          await tester.tapOn(find.text(button, skipOffstage: false).first);
+          await tester.waitFor(name, () => file.existsSync() && file.lengthSync() > 0);
+          await tester.pump(const Duration(seconds: 1));
+        }
+        await tester.screenshot('7-backup');
+        navigator.pop();
+
+        expect(await ServiceHandler.testSAFPersistence(path), isTrue);
+        expect(await ServiceHandler.testSAFPersistence('content://android'), isFalse);
+        expect(
+          (await ServiceHandler.listFileNamesFromSAFDirectory(path)).toSet(),
+          {'settings.json', 'boorus.json', 'store.db'},
+        );
+        // The first part of restoring it, the app closes itself after the last one
+        final restored = await Directory('${config.path}restored').create();
+        expect(await ServiceHandler.copySafFileToDir(path, 'store.db', restored.path), isTrue);
+        await const DatabaseBackupService().validate(File('${restored.path}/store.db'));
+        expect(await ServiceHandler.deleteFileFromSAFDirectory(path, 'store.db'), isTrue);
+        expect(await ServiceHandler.existsFileFromSAFDirectory(path, 'store.db'), isFalse);
+      });
+    }
+
+    await tester.screenshot('8-end');
     await site.close(force: true);
     FlutterError.onError = onError;
     ErrorWidget.builder = errorBuilder;

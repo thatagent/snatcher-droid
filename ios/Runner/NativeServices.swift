@@ -77,6 +77,11 @@ final class NativeServices: NSObject {
       let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
       picker.delegate = self
       open(picker, result: result)
+    #if DEBUG
+    // Tests can't use the picker
+    case "rememberFolder":
+      respond(result) { self.folders.remember(URL(fileURLWithPath: try arguments.string("uri"), isDirectory: true)) }
+    #endif
     case "testSAF":
       respondInBackground(result) {
         try self.folders.access(arguments.string("uri")) { _ in "ok" }

@@ -1421,7 +1421,8 @@ class SettingsHandler {
         break;
       case 'extPathOverride':
         // directories chosen on another device (i.e. from a restored backup) don't exist in a browser
-        extPathOverride = kIsWeb ? '' : validatedValue;
+        // and on iOS, where it can't be changed
+        extPathOverride = (kIsWeb || Platform.isIOS) ? '' : validatedValue;
         SAFFileCache.instance.invalidate();
         break;
       case 'backupPath':

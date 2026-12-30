@@ -304,58 +304,59 @@ class _SaveCachePageState extends State<SaveCachePage> {
                       ? null
                       : Text(context.loc.settings.cache.requiresCustomStorageDirectory),
                 ),
-                SettingsButton(
-                  name: context.loc.settings.cache.setStorageDirectory,
-                  subtitle: extPathOverride.isEmpty
-                      ? null
-                      : Text(context.loc.settings.cache.currentPath(path: extPathOverride)),
-                  icon: const Icon(Icons.folder_outlined),
-                  action: () async {
-                    //String url = await ServiceHandler.setExtDir();
+                if (!Platform.isIOS)
+                  SettingsButton(
+                    name: context.loc.settings.cache.setStorageDirectory,
+                    subtitle: extPathOverride.isEmpty
+                        ? null
+                        : Text(context.loc.settings.cache.currentPath(path: extPathOverride)),
+                    icon: const Icon(Icons.folder_outlined),
+                    action: () async {
+                      //String url = await ServiceHandler.setExtDir();
 
-                    if (Platform.isAndroid) {
-                      final String newPath = await ServiceHandler.setExtDir();
-                      extPathOverride = newPath;
-                      setState(() {});
-                      // TODO Store uri in settings and make another button so can set seetings dir and pictures dir
-                    } else {
-                      // TODO need to update dir picker to work on desktop
-                      // String? value;
-                      // if(settingsHandler.appMode.value.isDesktop) {
-                      //   value = await showDialog(
-                      //     context: context,
-                      //     builder: (BuildContext context) {
-                      //       return Dialog(
-                      //         child: SizedBox(
-                      //           width: 500,
-                      //           child: DirPicker(path),
-                      //         ),
-                      //       );
-                      //     },
-                      //   );
-                      // } else {
-                      // TODO remove this Get
-                      //   value = await Get.to(() => DirPicker(path))!;
-                      // }
-                      // setPath(value ?? "");
+                      if (Platform.isAndroid) {
+                        final String newPath = await ServiceHandler.setExtDir();
+                        extPathOverride = newPath;
+                        setState(() {});
+                        // TODO Store uri in settings and make another button so can set seetings dir and pictures dir
+                      } else {
+                        // TODO need to update dir picker to work on desktop
+                        // String? value;
+                        // if(settingsHandler.appMode.value.isDesktop) {
+                        //   value = await showDialog(
+                        //     context: context,
+                        //     builder: (BuildContext context) {
+                        //       return Dialog(
+                        //         child: SizedBox(
+                        //           width: 500,
+                        //           child: DirPicker(path),
+                        //         ),
+                        //       );
+                        //     },
+                        //   );
+                        // } else {
+                        // TODO remove this Get
+                        //   value = await Get.to(() => DirPicker(path))!;
+                        // }
+                        // setPath(value ?? "");
 
-                      FlashElements.showSnackbar(
-                        context: context,
-                        title: Text(
-                          context.loc.settings.cache.errorExclamation,
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                        content: Text(
-                          context.loc.settings.cache.notAvailableForPlatform,
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                        leadingIcon: Icons.error_outline,
-                        leadingIconColor: Colors.red,
-                        sideColor: Colors.red,
-                      );
-                    }
-                  },
-                ),
+                        FlashElements.showSnackbar(
+                          context: context,
+                          title: Text(
+                            context.loc.settings.cache.errorExclamation,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                          content: Text(
+                            context.loc.settings.cache.notAvailableForPlatform,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                          leadingIcon: Icons.error_outline,
+                          leadingIconColor: Colors.red,
+                          sideColor: Colors.red,
+                        );
+                      }
+                    },
+                  ),
                 if (extPathOverride.isNotEmpty)
                   SettingsButton(
                     name: context.loc.settings.cache.resetStorageDirectory,
