@@ -70,6 +70,14 @@ class _DeviceBinding extends LiveTestWidgetsFlutterBinding {
   @override
   bool get registerTestTextInput => false;
 
+  /// Otherwise errors in callbacks of the app would end the test.
+  void drawFramesInCurrentZone() {
+    platformDispatcher
+      ..onBeginFrame = null
+      ..onDrawFrame = null;
+    ensureFrameCallbacksRegistered();
+  }
+
   // Otherwise the app has a size of 800x600
   @override
   ViewConfiguration createViewConfigurationFor(RenderView renderView) {
@@ -185,7 +193,7 @@ extension on WidgetTester {
 }
 
 void _defineTests() {
-  _DeviceBinding();
+  final binding = _DeviceBinding();
 
   testWidgets('app', (tester) async {
     final site = await _startSite();
@@ -207,7 +215,13 @@ void _defineTests() {
     // normal without a connection, for example.
     final onError = FlutterError.onError;
     final errorBuilder = ErrorWidget.builder;
-    runZonedGuarded(app.main, (e, s) => tester.log('APP ERROR $e\n$s'));
+    runZonedGuarded(
+      () {
+        binding.drawFramesInCurrentZone();
+        app.main();
+      },
+      (e, s) => tester.log('APP ERROR $e\n$s'),
+    );
     FlutterError.onError = (details) {
       tester.log('APP ERROR ${details.exceptionAsString()}\n${details.stack}');
       if (details.library == 'Flutter test framework') onError?.call(details);
@@ -278,7 +292,9 @@ void _defineTests() {
         () => (video()?.position ?? Duration.zero) > const Duration(milliseconds: 500),
         state: video,
       );
-      expect(video()!.size, const Size(320, 180));
+      // mdk rounds the height up
+      expect(video()!.size.width, 320);
+      expect(video()!.size.height, inInclusiveRange(180, 192));
       expect(video()!.error, isNull);
       await tester.screenshot(name);
     }
@@ -298,9 +314,11 @@ void _defineTests() {
     await part('mp4', () => checkVideo('3-mp4'));
     await next(2);
     await part('webm', () => checkVideo('4-webm'));
+    // Images are only split if they're higher than this limit after they were decoded, and simulators
+    // scale them down to 8192 instead of 16384 pixels
+    SettingsHandler.instance.preloadHeight = 8192;
     await next(3);
     await part('tall image', () async {
-      // It's higher than the default limit
       final loadAnyway = find.text(loc.media.loading.loadAnyway, skipOffstage: false);
       await tester.waitFor('tall image is too big', () => loadAnyway.evaluate().isNotEmpty);
       await tester.tapOn(loadAnyway.first);
