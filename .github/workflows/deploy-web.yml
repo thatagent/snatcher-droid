@@ -54,8 +54,30 @@ jobs:
           LS_WEB_PASSWORD: ${{ secrets.LS_WEB_PASSWORD }}
         run: flyctl secrets set --app "$APP" --stage "LS_WEB_PASSWORD=$LS_WEB_PASSWORD"
 
+      - name: Probe boorus (before, temporary)
+        continue-on-error: true
+        env:
+          LS_WEB_PASSWORD: ${{ secrets.LS_WEB_PASSWORD }}
+        run: |
+          jar=$(mktemp)
+          curl -s -o /dev/null -w 'login %{http_code}\n' -c "$jar" --data-urlencode "password=$LS_WEB_PASSWORD" "https://$APP.fly.dev/"
+          bash .github/scripts/probe.sh "https://$APP.fly.dev" "$jar"
+          rm -f "$jar"
+
       - name: Deploy
         run: flyctl deploy --app "$APP" --remote-only --ha=false --yes
+
+      # Deploying only updates existing machines wherever they are
+      - name: Move to the primary region
+        run: |
+          region=$(sed -n "s/^primary_region = '\(.*\)'$/\1/p" fly.toml)
+          others=$(flyctl machines list --app "$APP" --json |
+            jq -r --arg region "$region" '[.[].region | select(. != $region)] | unique | join(",")')
+          if [ -n "$others" ]; then
+            flyctl scale count 1 --app "$APP" --region "$region" --yes
+            flyctl scale count 0 --app "$APP" --region "$others" --yes
+          fi
+          flyctl machines list --app "$APP" --json | jq -r '.[] | "\(.region) \(.state)"'
 
       - name: Check that it is up and asks for the password
         run: |
@@ -69,3 +91,13 @@ jobs:
             [ "$status" = 401 ] || exit 1
           done
           echo "Deployed to https://$APP.fly.dev/" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Probe boorus (after, temporary)
+        continue-on-error: true
+        env:
+          LS_WEB_PASSWORD: ${{ secrets.LS_WEB_PASSWORD }}
+        run: |
+          jar=$(mktemp)
+          curl -s -o /dev/null -w 'login %{http_code}\n' -c "$jar" --data-urlencode "password=$LS_WEB_PASSWORD" "https://$APP.fly.dev/"
+          bash .github/scripts/probe.sh "https://$APP.fly.dev" "$jar"
+          rm -f "$jar"

@@ -1,6 +1,6 @@
 # Used by .github/workflows/deploy-web.yml
 app = 'snatcher-droid-q9l8'
-primary_region = 'iad'
+primary_region = 'fra'
 
 [build]
 
