@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:dio/dio.dart';
@@ -61,7 +62,8 @@ class _NotesRendererState extends State<NotesRenderer> {
   void initState() {
     super.initState();
 
-    shouldScale = settingsHandler.galleryMode.isSample || !settingsHandler.disableImageScaling;
+    // The viewer always uses the size on the screen on web
+    shouldScale = kIsWeb || settingsHandler.galleryMode.isSample || !settingsHandler.disableImageScaling;
     resizeScale = 1;
     screenToImageRatio = 1;
 

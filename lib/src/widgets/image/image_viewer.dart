@@ -98,6 +98,15 @@ class ImageViewerState extends State<ImageViewer> {
   /// Used on web instead of [mainProvider].
   final ValueNotifier<({String src, int generation, GlobalKey key})?> mainElement = ValueNotifier(null);
   Size? elementSize;
+
+  /// Size of the element's layout, relative to the size of the image on the screen before zooming.
+  ///
+  /// WebKit allocates memory for the whole layout, multiplied by the pixel ratio, even if it's
+  /// scaled down afterwards. With the full size of the image that's enough for iOS to close the
+  /// page. But zooming into a small layout is blurry, so it grows when zoomed.
+  final ValueNotifier<double> elementResolution = ValueNotifier(1);
+  static const int kMaxElementPixels = 12 * 1024 * 1024;
+  Timer? elementResolutionTimer;
   ImageStreamListener? imageListener;
   ImageStream? imageStream;
   StreamSubscription<PhotoViewControllerValue>? viewStateSubscription;
@@ -363,20 +372,34 @@ class ImageViewerState extends State<ImageViewer> {
   void onElementLoad(int loadGeneration, Size size) {
     if (!_isCurrentLoad(loadGeneration)) return;
 
-    // Same limit as for the providers, it affects how far the image can be zoomed
-    final double width = min(
-      size.width,
-      widget.booruItem.mediaType.value.isAnimation || widget.booruItem.isNoScale.value
-          ? size.width
-          : (widthLimit ?? size.width).toDouble(),
-    );
-    elementSize = size.isEmpty ? null : Size(width, width / size.aspectRatio);
+    elementSize = size.isEmpty ? null : size;
     isLoaded.value = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_isCurrentLoad(loadGeneration)) return;
 
       resetZoom();
       viewerHandler.setLoaded(widget.key, true);
+    });
+  }
+
+  void updateElementResolution() {
+    elementResolutionTimer?.cancel();
+    // Blurred images don't get sharper
+    if (settingsHandler.blurImages) return;
+
+    // Not on every frame of the gesture
+    elementResolutionTimer = Timer(const Duration(milliseconds: 200), () {
+      final Size? size = elementSize;
+      if (!mounted || size == null) return;
+
+      final Size physicalSize =
+          applyBoxFit(BoxFit.contain, size, MediaQuery.sizeOf(context)).destination *
+          MediaQuery.devicePixelRatioOf(context);
+      final double limit = min(
+        size.width / physicalSize.width,
+        sqrt(kMaxElementPixels / (physicalSize.width * physicalSize.height)),
+      );
+      elementResolution.value = max(1, min(viewController.scale ?? 1, limit));
     });
   }
 
@@ -596,6 +619,8 @@ class ImageViewerState extends State<ImageViewer> {
     mainProvider.value = null;
     mainElement.value = null;
     elementSize = null;
+    elementResolutionTimer?.cancel();
+    elementResolution.value = 1;
 
     widget.booruItem.isNoScale.removeListener(noScaleListener);
     widget.booruItem.toggleQuality.removeListener(toggleQualityListener);
@@ -629,6 +654,7 @@ class ImageViewerState extends State<ImageViewer> {
     stopDetails.dispose();
     mainProvider.dispose();
     mainElement.dispose();
+    elementResolution.dispose();
     isTilingProcessing.dispose();
   }
 
@@ -648,6 +674,7 @@ class ImageViewerState extends State<ImageViewer> {
   void onViewStateChanged(PhotoViewControllerValue viewState) {
     // print(viewState);
     viewerHandler.setViewValue(widget.key, viewState);
+    if (kIsWeb) updateElementResolution();
   }
 
   void resetZoom() {
@@ -659,11 +686,12 @@ class ImageViewerState extends State<ImageViewer> {
     final double upperLimit = min(8, (viewController.scale ?? 1) + (value / 200));
     // zoom on which image fits to container can be less than limit
     // therefore don't clump the value to lower limit if we are zooming in to avoid unnecessary zoom jumps
-    final double lowerLimit = value > 0 ? upperLimit : max(0.75, upperLimit);
+    final double fitLimit = mainElement.value != null ? 1 : 0.75;
+    final double lowerLimit = value > 0 ? upperLimit : max(fitLimit, upperLimit);
 
     // if zooming out and zoom is smaller than limit - reset to container size
     // TODO minimal scale to fit can be different from limit
-    if (lowerLimit == 0.75 && value < 0) {
+    if (lowerLimit == fitLimit && value < 0) {
       scaleController.scaleState = PhotoViewScaleState.initial;
     } else {
       viewController.scale = lowerLimit;
@@ -980,18 +1008,19 @@ class ImageViewerState extends State<ImageViewer> {
                         element.src,
                         // keeps the element when the image moves into PhotoView
                         key: element.key,
-                        // relative to the screen, but PhotoView scales the image to fit
-                        blur: settingsHandler.blurImages ? 40 * (size ?? screenSize).width / screenSize.width : 0,
+                        blur: settingsHandler.blurImages ? 40 : 0,
                         onLoad: (size) => onElementLoad(element.generation, size),
                         onError: () => onElementError(element.generation),
                       );
 
                       // Browsers show the part which is already loaded, but PhotoView needs the size
-                      // and can't change it later
                       if (size == null) return image;
 
+                      final Size fittedSize = applyBoxFit(BoxFit.contain, size, screenSize).destination;
                       return PhotoView.customChild(
-                        childSize: size,
+                        // it can't change the size later
+                        key: ValueKey(fittedSize),
+                        childSize: fittedSize,
                         backgroundDecoration: const BoxDecoration(color: Colors.transparent),
                         customSize: screenSize,
                         minScale: PhotoViewComputedScale.contained,
@@ -1001,7 +1030,17 @@ class ImageViewerState extends State<ImageViewer> {
                         basePosition: Alignment.center,
                         controller: viewController,
                         scaleStateController: scaleController,
-                        child: image,
+                        child: ValueListenableBuilder(
+                          valueListenable: elementResolution,
+                          builder: (context, elementResolution, child) => FittedBox(
+                            fit: BoxFit.fill,
+                            child: SizedBox.fromSize(
+                              size: fittedSize * elementResolution,
+                              child: child,
+                            ),
+                          ),
+                          child: image,
+                        ),
                       );
                     }
 

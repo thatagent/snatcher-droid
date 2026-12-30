@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show IOOverrides;
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
 
@@ -58,8 +59,8 @@ abstract final class WebSupport {
     web.window.addEventListener('pagehide', onHidden.toJS);
 
     // Ask not to evict favourites and settings when the disk is almost full.
-    // `storage` is missing outside of secure contexts.
-    if (web.window.isSecureContext) {
+    // `storage` is missing outside of secure contexts and in some browsers.
+    if (web.window.navigator.has('storage')) {
       unawaited(web.window.navigator.storage.persist().toDart.then((_) {}, onError: (_) {}));
     }
   }
