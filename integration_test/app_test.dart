@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -11,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 
 import 'package:lolisnatcher/main.dart' as app;
+import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/data/settings/video_backend_mode.dart';
 import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
@@ -22,6 +24,8 @@ import 'package:lolisnatcher/src/handlers/viewer_handler.dart';
 import 'package:lolisnatcher/src/pages/about_page.dart';
 import 'package:lolisnatcher/src/pages/settings/backup_restore_page.dart';
 import 'package:lolisnatcher/src/pages/settings/booru_page.dart';
+import 'package:lolisnatcher/src/pages/settings/censoring_page.dart';
+import 'package:lolisnatcher/src/pages/settings/censoring_style_page.dart';
 import 'package:lolisnatcher/src/pages/settings/database_page.dart';
 import 'package:lolisnatcher/src/pages/settings/gallery_page.dart';
 import 'package:lolisnatcher/src/pages/settings/language_page.dart';
@@ -89,6 +93,9 @@ class _DeviceBinding extends LiveTestWidgetsFlutterBinding {
 
 const _files = ['image.png', 'video.mp4', 'video.webm', 'tall.png'];
 
+/// Found with the tag `face`.
+const _faceFiles = ['face.png', 'face.gif', 'face.mp4', 'tall_face.png'];
+
 Future<HttpServer> _startSite() async {
   final site = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final base = 'http://127.0.0.1:${site.port}';
@@ -97,18 +104,21 @@ Future<HttpServer> _startSite() async {
     if (request.uri.path == '/index.php') {
       final isPosts = request.uri.queryParameters['s'] == 'post';
       final isFirstPage = (request.uri.queryParameters['pid'] ?? '0') == '0';
+      final isFace = request.uri.queryParameters['tags']?.contains('face') == true;
+      final files = isFace ? _faceFiles : _files;
+      final preview = isFace ? 'face.png' : 'preview.png';
       final posts = [
         if (isPosts && isFirstPage)
-          for (int i = 0; i < 16; i++)
+          for (int i = 0; i < (isFace ? 4 : 16); i++)
             {
-              'id': i + 1,
-              'md5': '$i'.padLeft(32, '0'),
+              'id': i + (isFace ? 101 : 1),
+              'md5': '${isFace ? 'f' : ''}$i'.padLeft(32, '0'),
               'rating': 's',
               'score': 0,
               'tags': 'tag_$i test',
-              'file_url': '$base/$i/${_files[i % _files.length]}',
-              'sample_url': '$base/$i/preview.png',
-              'preview_url': '$base/$i/preview.png',
+              'file_url': '$base/$i/${files[i % files.length]}',
+              'sample_url': '$base/$i/$preview',
+              'preview_url': '$base/$i/$preview',
               'width': 1000,
               'height': i % 4 == 3 ? 20000 : 1000,
               'source': '',
@@ -120,7 +130,7 @@ Future<HttpServer> _startSite() async {
       response
         ..headers.contentType = ContentType('text', 'xml', charset: 'utf-8')
         ..write(
-          '<?xml version="1.0" encoding="UTF-8"?><posts count="16" offset="0">${posts.map((p) => '<post$p/>').join()}</posts>',
+          '<?xml version="1.0" encoding="UTF-8"?><posts count="${posts.length}" offset="0">${posts.map((p) => '<post$p/>').join()}</posts>',
         );
       return response.close();
     }
@@ -128,6 +138,10 @@ Future<HttpServer> _startSite() async {
     final (type, bytes) = switch (request.uri.pathSegments.last) {
       'preview.png' || 'image.png' => ('image/png', previewPng),
       'tall.png' => ('image/png', tallPng),
+      'face.png' => ('image/png', facePng),
+      'face.gif' => ('image/gif', faceGif),
+      'face.mp4' => ('video/mp4', faceMp4),
+      'tall_face.png' => ('image/png', tallFacePng),
       'video.mp4' => ('video/mp4', videoMp4),
       'video.webm' => ('video/webm', videoWebm),
       _ => ('text/plain', Uint8List(0)),
@@ -370,6 +384,8 @@ void _defineTests() {
     });
 
     final settings = SettingsHandler.instance;
+    await part('censoring', () => _testCensoring(tester, binding));
+
     await part('saving', () async {
       final pictures = Directory(await ServiceHandler.getPicturesDir());
       SnatchHandler.instance.queue([items[0], items[1]], tab.selectedBooru.value, 0, false);
@@ -398,6 +414,8 @@ void _defineTests() {
       ThemePage(),
       GalleryPage(),
       VideoSettingsPage(),
+      CensoringPage(),
+      CensoringStylePage(config: CensorConfig(), part: CensorPart.face, onChanged: _ignore),
       SaveCachePage(),
       TagsFiltersPage(),
       DatabasePage(),
@@ -474,6 +492,188 @@ void _defineTests() {
 
   // ignore: avoid_print
   tearDownAll(() => print('FINISHED'));
+}
+
+void _ignore(CensorConfig config) {}
+
+const _cover = Color(0xFFFF00FF), _skin = Color(0xFFFFE0CD), _background = Color(0xFFD6E6F0);
+
+/// How much of the screen has a color.
+class _Picture {
+  _Picture(this._pixels, this._width, this._ratio);
+
+  final Uint8List _pixels;
+  final int _width;
+  final double _ratio;
+
+  bool _isAt(int index, Color color) {
+    int channel(double value) => (value * 255).round();
+    return (_pixels[index * 4] - channel(color.r)).abs() < 14 &&
+        (_pixels[index * 4 + 1] - channel(color.g)).abs() < 14 &&
+        (_pixels[index * 4 + 2] - channel(color.b)).abs() < 14;
+  }
+
+  double part(Color color, Rect area) {
+    int found = 0, all = 0;
+    for (double y = area.top + 1; y < area.bottom - 1; y += 2) {
+      for (double x = area.left + 1; x < area.right - 1; x += 2) {
+        final index = (y * _ratio).toInt() * _width + (x * _ratio).toInt();
+        if (index < 0 || index * 4 >= _pixels.length) continue;
+        all++;
+        if (_isAt(index, color)) found++;
+      }
+    }
+    return all == 0 ? 0 : found / all;
+  }
+}
+
+Future<void> _testCensoring(WidgetTester tester, LiveTestWidgetsFlutterBinding binding) async {
+  Future<_Picture> takePicture() async {
+    final view = binding.renderViews.first;
+    final image = await (view.debugLayer! as OffsetLayer).toImage(Offset.zero & tester.view.physicalSize);
+    final data = await image.toByteData();
+    final width = image.width;
+    image.dispose();
+    return _Picture(data!.buffer.asUint8List(), width, tester.view.devicePixelRatio);
+  }
+
+  final settings = SettingsHandler.instance;
+  final searches = SearchHandler.instance;
+  unawaited(searches.searchAction('face', null));
+  await tester.waitFor('faces', () => searches.currentTab.booruHandler.filteredFetched.value.length == 4);
+  final items = searches.currentTab.booruHandler.filteredFetched.value;
+
+  Rect areaOf(Finder finder) {
+    final box = finder.evaluate().first.renderObject! as RenderBox;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  Finder thumbnail(int index) =>
+      find.byWidgetPredicate((w) => w is Thumbnail && w.item == items[index], skipOffstage: false);
+  Rect fitted(double aspectRatio) => Alignment.center.inscribe(
+    applyBoxFit(BoxFit.contain, Size(aspectRatio, 1), tester.screen.size).destination,
+    tester.screen,
+  );
+
+  Future<({double cover, double skin, double background})> check(
+    String name,
+    Rect Function() area, {
+    required bool Function(double cover, double skin) until,
+  }) async {
+    late ({double cover, double skin, double background}) result;
+    final watch = Stopwatch()..start();
+    while (true) {
+      final picture = await takePicture();
+      final rect = area();
+      result = (
+        cover: picture.part(_cover, rect),
+        skin: picture.part(_skin, rect),
+        background: picture.part(_background, rect),
+      );
+      if (until(result.cover, result.skin)) break;
+      if (watch.elapsed.inSeconds > 60) fail('$name: $result');
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    tester.log('OK ${watch.elapsedMilliseconds} ms: $name, $result');
+    return result;
+  }
+
+  bool isVisible(double cover, double skin) => cover < 0.001 && skin > 0.008;
+  bool isCovered(double cover, double skin) => cover > 0.04 && skin < 0.004;
+
+  await check('face in grid', () => areaOf(thumbnail(0)), until: isVisible);
+
+  const style = CensorStyle(
+    effect: CensorEffect.solid,
+    color: 0xFFFF00FF,
+    shape: CensorShape.rectangle,
+    width: 1.1,
+    height: 1.2,
+  );
+  final config = const CensorConfig(enabled: true).withPart(
+    CensorPart.face,
+    const CensorPartConfig(enabled: true, style: style),
+  );
+  settings.censoring.value = config;
+  await check('censored in grid', () => areaOf(thumbnail(0)), until: isCovered);
+  await check('last one in grid', () => areaOf(thumbnail(3)), until: isCovered);
+  await tester.screenshot('9-censored-grid');
+
+  await tester.tapOn(thumbnail(0).first);
+  await tester.waitFor('viewer', () => ViewerHandler.instance.current.value == items[0]);
+  await tester.pump(const Duration(seconds: 1));
+  final image = await check('censored image', () => fitted(1), until: isCovered);
+  expect(image.background, greaterThan(0.2));
+  await tester.screenshot('9-censored-image');
+
+  // Changes are visible immediately
+  settings.censoring.value = const CensorConfig();
+  await check('image without censoring', () => fitted(1), until: isVisible);
+  settings.censoring.value = config;
+  await check('image with censoring', () => fitted(1), until: isCovered);
+
+  Future<void> next(int index) async {
+    await tester.flingFrom(tester.screen.center, const Offset(-300, 0), 1500);
+    await tester.waitFor('item $index', () => ViewerHandler.instance.current.value == items[index]);
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// It has to be covered in every picture.
+  Future<void> watch(String name, double aspectRatio) async {
+    await check(name, () => fitted(aspectRatio), until: isCovered);
+    final results = <String>[];
+    double skin = 0;
+    for (int i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 230));
+      final picture = await takePicture();
+      final area = fitted(aspectRatio);
+      skin = math.max(skin, picture.part(_skin, area));
+      results.add(
+        '${(picture.part(_cover, area) * 100).round()}/${(picture.part(_skin, area) * 100).toStringAsFixed(1)}',
+      );
+    }
+    tester.log('$name: ${results.join(' ')}');
+    await tester.screenshot('9-${name.replaceAll(' ', '-')}');
+    expect(skin, lessThan(0.01), reason: name);
+  }
+
+  await next(1);
+  await watch('censored animation', 200 / 112);
+  await next(2);
+  await watch('censored video', 480 / 270);
+  for (final videos in [CensorVideos.strict, CensorVideos.hide, CensorVideos.blur, CensorVideos.show]) {
+    settings.censoring.value = config.copyWith(videos: videos);
+    await tester.pump(const Duration(seconds: 1));
+    if (videos == CensorVideos.strict) {
+      await watch('strict video', 480 / 270);
+    } else {
+      await check(
+        'video with ${videos.name}',
+        () => fitted(480 / 270),
+        until: videos == CensorVideos.show ? isVisible : (cover, skin) => cover == 0 && skin == 0,
+      );
+      await tester.screenshot('9-video-${videos.name}');
+    }
+  }
+  settings.censoring.value = config;
+
+  await next(3);
+  final loadAnyway = find.text(loc.media.loading.loadAnyway, skipOffstage: false);
+  await tester.waitFor('tall face is too big', () => loadAnyway.evaluate().isNotEmpty);
+  await tester.tapOn(loadAnyway.first);
+  final viewer = find.byWidgetPredicate((w) => w is ImageViewer && w.booruItem == items[3], skipOffstage: false);
+  await tester.waitFor('tall face', () => tester.state<ImageViewerState>(viewer.first).isLoaded.value);
+  expect(tester.state<ImageViewerState>(viewer.first).isTiled, isTrue);
+  await tester.pump(const Duration(seconds: 2));
+  final tall = await takePicture();
+  await tester.screenshot('9-censored-tall');
+  final tallArea = fitted(0.1);
+  expect(tall.part(_cover, tallArea), greaterThan(0.004));
+  expect(tall.part(_skin, tallArea), lessThan(0.001));
+
+  Navigator.of(NavigationHandler.instance.navContext).pop();
+  settings.censoring.value = const CensorConfig();
+  await check('grid without censoring', () => areaOf(thumbnail(0)), until: isVisible);
 }
 
 typedef VideoPlayerControllerValue = ({Duration position, Size size, String? error});

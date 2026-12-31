@@ -160,11 +160,15 @@ class CensorRenderer {
   void draw(List<CensorHit> hits) {
     if (!isNeeded(config, hits)) return;
 
-    final regions = [
-      for (final hit in hits)
-        // Doesn't change between the pictures of a video, so that the texts stay the same
-        _region(hit, hits.where((other) => other.part == hit.part && other.box.left < hit.box.left).length),
-    ]..sort((a, b) => b.box.area.compareTo(a.box.area));
+    final regions =
+        [
+            for (final hit in hits)
+              // Doesn't change between the pictures of a video, so that the texts stay the same
+              _region(hit, hits.where((other) => other.part == hit.part && other.box.left < hit.box.left).length),
+          ]
+          // Parts of large images are drawn on their own
+          ..removeWhere((region) => !_isVisible(region))
+          ..sort((a, b) => b.box.area.compareTo(a.box.area));
 
     if (config.reverse) {
       drawWhole(config.background);
@@ -186,6 +190,16 @@ class CensorRenderer {
     for (final region in regions) {
       _drawText(region);
     }
+  }
+
+  bool _isVisible(_Region region) {
+    final box = region.box;
+    // The border and the text can be outside of it
+    final margin = _shortSide * 0.15;
+    return box.right + margin > 0 &&
+        box.bottom + margin > 0 &&
+        box.left - margin < surface.width &&
+        box.top - margin < surface.height;
   }
 
   /// Covers everything. Only uses the effect of the style.

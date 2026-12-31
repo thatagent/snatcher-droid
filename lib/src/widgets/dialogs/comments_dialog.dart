@@ -18,6 +18,7 @@ import 'package:lolisnatcher/src/widgets/common/kaomoji.dart';
 import 'package:lolisnatcher/src/widgets/common/long_press_repeater.dart';
 import 'package:lolisnatcher/src/widgets/common/parsed_text.dart';
 import 'package:lolisnatcher/src/widgets/gallery/image_search_dialog.dart';
+import 'package:lolisnatcher/src/widgets/image/censored_image.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail_build.dart';
 
 class CommentsDialog extends StatefulWidget {
@@ -465,6 +466,14 @@ class _CommentEntry extends StatelessWidget {
     return content.replaceAll(RegExp(' +'), ' ').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
+  /// Avatars are often images of the booru.
+  static ImageProvider _avatar(String url, {double scale = 1}) => CensoredImage.wrap(
+    NetworkImage(WebSupport.mediaUrl(url), scale: scale),
+    url: WebSupport.mediaUrl(url),
+    isThumbnail: true,
+    isInGrid: true,
+  );
+
   void _showAvatarDialog(BuildContext context, String avatarUrl, String? authorName) {
     showDialog(
       context: context,
@@ -491,9 +500,8 @@ class _CommentEntry extends StatelessWidget {
                   maxWidth: MediaQuery.sizeOf(context).width * 0.8,
                   maxHeight: MediaQuery.sizeOf(context).height * 0.6,
                 ),
-                child: Image.network(
-                  WebSupport.mediaUrl(avatarUrl),
-                  scale: 0.5,
+                child: Image(
+                  image: _avatar(avatarUrl, scale: 0.5),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                   loadingBuilder: (context, child, loadingProgress) {
@@ -574,8 +582,8 @@ class _CommentEntry extends StatelessWidget {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(comment.avatarUrl != null ? 10 : 20),
                             child: comment.avatarUrl != null
-                                ? Image.network(
-                                    WebSupport.mediaUrl(comment.avatarUrl!),
+                                ? Image(
+                                    image: _avatar(comment.avatarUrl!),
                                     fit: BoxFit.cover,
                                     filterQuality: FilterQuality.medium,
                                     errorBuilder: (context, url, error) {

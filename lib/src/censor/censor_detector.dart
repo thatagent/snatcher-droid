@@ -190,6 +190,12 @@ class CensorPass {
     );
   }
 
+  bool hasSameInput(CensorPass other) =>
+      contentWidth == other.contentWidth &&
+      contentHeight == other.contentHeight &&
+      area.left == other.area.left &&
+      area.top == other.area.top;
+
   /// [rgba] has the size of the input.
   Float32List toTensor(Uint8List rgba) {
     final pixels = inputWidth * inputHeight;

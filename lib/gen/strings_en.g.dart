@@ -1096,6 +1096,7 @@ class Translations$settings$en {
   late final Translations$settings$theme$en theme = Translations$settings$theme$en.internal(_root);
   late final Translations$settings$viewer$en viewer = Translations$settings$viewer$en.internal(_root);
   late final Translations$settings$video$en video = Translations$settings$video$en.internal(_root);
+  late final Translations$settings$censoring$en censoring = Translations$settings$censoring$en.internal(_root);
   late final Translations$settings$downloads$en downloads = Translations$settings$downloads$en.internal(_root);
   late final Translations$settings$database$en database = Translations$settings$database$en.internal(_root);
   late final Translations$settings$backupAndRestore$en backupAndRestore = Translations$settings$backupAndRestore$en.internal(_root);
@@ -3024,6 +3025,237 @@ class Translations$settings$video$en {
       Translations$settings$video$videoBackendModeValues$en.internal(_root);
 }
 
+// Path: settings.censoring
+class Translations$settings$censoring$en {
+  Translations$settings$censoring$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Censoring'
+  String get title => TranslationOverrides.string(_root.$meta, 'settings.censoring.title', {}) ?? 'Censoring';
+
+  /// en: 'Censor images automatically'
+  String get enable => TranslationOverrides.string(_root.$meta, 'settings.censoring.enable', {}) ?? 'Censor images automatically';
+
+  /// en: 'Body parts are recognized on this device, no image is uploaded for it.'
+  String get enableHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.enableHelp', {}) ??
+      'Body parts are recognized on this device, no image is uploaded for it.';
+
+  /// en: 'About 30 MB are loaded once for this.'
+  String get loadsModels => TranslationOverrides.string(_root.$meta, 'settings.censoring.loadsModels', {}) ?? 'About 30 MB are loaded once for this.';
+
+  /// en: 'Preview'
+  String get preview => TranslationOverrides.string(_root.$meta, 'settings.censoring.preview', {}) ?? 'Preview';
+
+  /// en: 'What to censor'
+  String get mode => TranslationOverrides.string(_root.$meta, 'settings.censoring.mode', {}) ?? 'What to censor';
+
+  late final Translations$settings$censoring$modes$en modes = Translations$settings$censoring$modes$en.internal(_root);
+  late final Translations$settings$censoring$modeHelp$en modeHelp = Translations$settings$censoring$modeHelp$en.internal(_root);
+
+  /// en: 'Style of everything else'
+  String get background => TranslationOverrides.string(_root.$meta, 'settings.censoring.background', {}) ?? 'Style of everything else';
+
+  /// en: 'Also cover images without selected parts'
+  String get hideWithoutAllowed =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.hideWithoutAllowed', {}) ?? 'Also cover images without selected parts';
+
+  /// en: 'Selection'
+  String get selection => TranslationOverrides.string(_root.$meta, 'settings.censoring.selection', {}) ?? 'Selection';
+
+  late final Translations$settings$censoring$selections$en selections = Translations$settings$censoring$selections$en.internal(_root);
+
+  /// en: 'Style of all selected parts'
+  String get styleForAll => TranslationOverrides.string(_root.$meta, 'settings.censoring.styleForAll', {}) ?? 'Style of all selected parts';
+
+  /// en: 'Tap a part below to give it its own style.'
+  String get styleForAllHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.styleForAllHelp', {}) ?? 'Tap a part below to give it its own style.';
+
+  late final Translations$settings$censoring$groups$en groups = Translations$settings$censoring$groups$en.internal(_root);
+  late final Translations$settings$censoring$parts$en parts = Translations$settings$censoring$parts$en.internal(_root);
+  late final Translations$settings$censoring$support$en support = Translations$settings$censoring$support$en.internal(_root);
+
+  /// en: 'Style'
+  String get style => TranslationOverrides.string(_root.$meta, 'settings.censoring.style', {}) ?? 'Style';
+
+  /// en: 'Templates'
+  String get presets => TranslationOverrides.string(_root.$meta, 'settings.censoring.presets', {}) ?? 'Templates';
+
+  late final Translations$settings$censoring$preset$en preset = Translations$settings$censoring$preset$en.internal(_root);
+
+  /// en: 'Effect'
+  String get effect => TranslationOverrides.string(_root.$meta, 'settings.censoring.effect', {}) ?? 'Effect';
+
+  late final Translations$settings$censoring$effects$en effects = Translations$settings$censoring$effects$en.internal(_root);
+
+  /// en: 'The part stays visible. Add a border to highlight it.'
+  String get noneHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.noneHelp', {}) ?? 'The part stays visible. Add a border to highlight it.';
+
+  /// en: 'Strength'
+  String get strength => TranslationOverrides.string(_root.$meta, 'settings.censoring.strength', {}) ?? 'Strength';
+
+  /// en: 'Block size'
+  String get blockSize => TranslationOverrides.string(_root.$meta, 'settings.censoring.blockSize', {}) ?? 'Block size';
+
+  /// en: 'Stripe width'
+  String get stripeWidth => TranslationOverrides.string(_root.$meta, 'settings.censoring.stripeWidth', {}) ?? 'Stripe width';
+
+  /// en: 'Emoji size'
+  String get emojiSize => TranslationOverrides.string(_root.$meta, 'settings.censoring.emojiSize', {}) ?? 'Emoji size';
+
+  /// en: 'Word size'
+  String get wordSize => TranslationOverrides.string(_root.$meta, 'settings.censoring.wordSize', {}) ?? 'Word size';
+
+  /// en: 'Emoji'
+  String get emoji => TranslationOverrides.string(_root.$meta, 'settings.censoring.emoji', {}) ?? 'Emoji';
+
+  /// en: 'Color'
+  String get color => TranslationOverrides.string(_root.$meta, 'settings.censoring.color', {}) ?? 'Color';
+
+  /// en: 'Second color'
+  String get secondColor => TranslationOverrides.string(_root.$meta, 'settings.censoring.secondColor', {}) ?? 'Second color';
+
+  /// en: 'Word color'
+  String get wordColor => TranslationOverrides.string(_root.$meta, 'settings.censoring.wordColor', {}) ?? 'Word color';
+
+  /// en: 'Opacity'
+  String get opacity => TranslationOverrides.string(_root.$meta, 'settings.censoring.opacity', {}) ?? 'Opacity';
+
+  /// en: 'Tint'
+  String get tint => TranslationOverrides.string(_root.$meta, 'settings.censoring.tint', {}) ?? 'Tint';
+
+  /// en: 'Shape'
+  String get shape => TranslationOverrides.string(_root.$meta, 'settings.censoring.shape', {}) ?? 'Shape';
+
+  late final Translations$settings$censoring$shapes$en shapes = Translations$settings$censoring$shapes$en.internal(_root);
+
+  /// en: 'Width'
+  String get width => TranslationOverrides.string(_root.$meta, 'settings.censoring.width', {}) ?? 'Width';
+
+  /// en: 'Height'
+  String get height => TranslationOverrides.string(_root.$meta, 'settings.censoring.height', {}) ?? 'Height';
+
+  /// en: 'Border'
+  String get border => TranslationOverrides.string(_root.$meta, 'settings.censoring.border', {}) ?? 'Border';
+
+  late final Translations$settings$censoring$borders$en borders = Translations$settings$censoring$borders$en.internal(_root);
+
+  /// en: 'Border color'
+  String get borderColor => TranslationOverrides.string(_root.$meta, 'settings.censoring.borderColor', {}) ?? 'Border color';
+
+  /// en: 'Border thickness'
+  String get borderWidth => TranslationOverrides.string(_root.$meta, 'settings.censoring.borderWidth', {}) ?? 'Border thickness';
+
+  /// en: 'Text'
+  String get text => TranslationOverrides.string(_root.$meta, 'settings.censoring.text', {}) ?? 'Text';
+
+  /// en: 'One per line'
+  String get textsHint => TranslationOverrides.string(_root.$meta, 'settings.censoring.textsHint', {}) ?? 'One per line';
+
+  /// en: 'With several lines, each part shows one of them.'
+  String get textsHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.textsHelp', {}) ?? 'With several lines, each part shows one of them.';
+
+  /// en: 'Text color'
+  String get textColor => TranslationOverrides.string(_root.$meta, 'settings.censoring.textColor', {}) ?? 'Text color';
+
+  /// en: 'Text outline'
+  String get textOutlineColor => TranslationOverrides.string(_root.$meta, 'settings.censoring.textOutlineColor', {}) ?? 'Text outline';
+
+  /// en: 'Text size'
+  String get textSize => TranslationOverrides.string(_root.$meta, 'settings.censoring.textSize', {}) ?? 'Text size';
+
+  /// en: 'Text position'
+  String get textPlace => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlace', {}) ?? 'Text position';
+
+  late final Translations$settings$censoring$textPlaces$en textPlaces = Translations$settings$censoring$textPlaces$en.internal(_root);
+
+  /// en: 'Use for all selected parts'
+  String get useForAll => TranslationOverrides.string(_root.$meta, 'settings.censoring.useForAll', {}) ?? 'Use for all selected parts';
+
+  /// en: 'All selected parts use this style now'
+  String get usedForAll => TranslationOverrides.string(_root.$meta, 'settings.censoring.usedForAll', {}) ?? 'All selected parts use this style now';
+
+  /// en: 'Reset style'
+  String get resetStyle => TranslationOverrides.string(_root.$meta, 'settings.censoring.resetStyle', {}) ?? 'Reset style';
+
+  /// en: 'Reset all censoring settings'
+  String get resetAll => TranslationOverrides.string(_root.$meta, 'settings.censoring.resetAll', {}) ?? 'Reset all censoring settings';
+
+  /// en: 'Reset all censoring settings, including the style of each part?'
+  String get resetAllQuestion =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.resetAllQuestion', {}) ??
+      'Reset all censoring settings, including the style of each part?';
+
+  /// en: 'Recognition'
+  String get recognition => TranslationOverrides.string(_root.$meta, 'settings.censoring.recognition', {}) ?? 'Recognition';
+
+  /// en: 'Images to expect'
+  String get content => TranslationOverrides.string(_root.$meta, 'settings.censoring.content', {}) ?? 'Images to expect';
+
+  late final Translations$settings$censoring$contents$en contents = Translations$settings$censoring$contents$en.internal(_root);
+
+  /// en: 'Choosing only one of them is faster.'
+  String get contentHelp => TranslationOverrides.string(_root.$meta, 'settings.censoring.contentHelp', {}) ?? 'Choosing only one of them is faster.';
+
+  /// en: 'Accuracy'
+  String get detail => TranslationOverrides.string(_root.$meta, 'settings.censoring.detail', {}) ?? 'Accuracy';
+
+  late final Translations$settings$censoring$details$en details = Translations$settings$censoring$details$en.internal(_root);
+
+  /// en: 'Thorough also finds small parts, but takes much longer.'
+  String get detailHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.detailHelp', {}) ?? 'Thorough also finds small parts, but takes much longer.';
+
+  /// en: 'Sensitivity'
+  String get sensitivity => TranslationOverrides.string(_root.$meta, 'settings.censoring.sensitivity', {}) ?? 'Sensitivity';
+
+  /// en: 'Higher values miss less, but also cover things by mistake.'
+  String get sensitivityHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.sensitivityHelp', {}) ??
+      'Higher values miss less, but also cover things by mistake.';
+
+  /// en: 'Faces'
+  String get faces => TranslationOverrides.string(_root.$meta, 'settings.censoring.faces', {}) ?? 'Faces';
+
+  late final Translations$settings$censoring$facesValues$en facesValues = Translations$settings$censoring$facesValues$en.internal(_root);
+
+  /// en: 'Can only be told apart in photos. Other faces always count.'
+  String get facesHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.facesHelp', {}) ?? 'Can only be told apart in photos. Other faces always count.';
+
+  /// en: 'Where'
+  String get whereTitle => TranslationOverrides.string(_root.$meta, 'settings.censoring.whereTitle', {}) ?? 'Where';
+
+  /// en: 'Censor thumbnails'
+  String get thumbnails => TranslationOverrides.string(_root.$meta, 'settings.censoring.thumbnails', {}) ?? 'Censor thumbnails';
+
+  /// en: 'Otherwise only opened images are censored.'
+  String get thumbnailsHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.thumbnailsHelp', {}) ?? 'Otherwise only opened images are censored.';
+
+  /// en: 'Videos'
+  String get videos => TranslationOverrides.string(_root.$meta, 'settings.censoring.videos', {}) ?? 'Videos';
+
+  late final Translations$settings$censoring$videosValues$en videosValues = Translations$settings$censoring$videosValues$en.internal(_root);
+  late final Translations$settings$censoring$videosHelp$en videosHelp = Translations$settings$censoring$videosHelp$en.internal(_root);
+
+  /// en: 'Images which can't be checked'
+  String get fallback => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallback', {}) ?? 'Images which can\'t be checked';
+
+  late final Translations$settings$censoring$fallbacks$en fallbacks = Translations$settings$censoring$fallbacks$en.internal(_root);
+
+  /// en: 'Recognition isn't perfect: parts can be missed or covered by mistake, especially small or unusual ones. Downloaded and shared files are not censored.'
+  String get limits =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.limits', {}) ??
+      'Recognition isn\'t perfect: parts can be missed or covered by mistake, especially small or unusual ones. Downloaded and shared files are not censored.';
+}
+
 // Path: settings.downloads
 class Translations$settings$downloads$en {
   Translations$settings$downloads$en.internal(this._root);
@@ -4932,6 +5164,430 @@ class Translations$settings$video$videoBackendModeValues$en {
   String get mdk => TranslationOverrides.string(_root.$meta, 'settings.video.videoBackendModeValues.mdk', {}) ?? 'MDK';
 }
 
+// Path: settings.censoring.modes
+class Translations$settings$censoring$modes$en {
+  Translations$settings$censoring$modes$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Selected parts'
+  String get parts => TranslationOverrides.string(_root.$meta, 'settings.censoring.modes.parts', {}) ?? 'Selected parts';
+
+  /// en: 'Everything else'
+  String get reverse => TranslationOverrides.string(_root.$meta, 'settings.censoring.modes.reverse', {}) ?? 'Everything else';
+}
+
+// Path: settings.censoring.modeHelp
+class Translations$settings$censoring$modeHelp$en {
+  Translations$settings$censoring$modeHelp$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Covers or highlights the parts selected below.'
+  String get parts =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.modeHelp.parts', {}) ?? 'Covers or highlights the parts selected below.';
+
+  /// en: 'Only shows the parts selected below and covers everything else.'
+  String get reverse =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.modeHelp.reverse', {}) ??
+      'Only shows the parts selected below and covers everything else.';
+}
+
+// Path: settings.censoring.selections
+class Translations$settings$censoring$selections$en {
+  Translations$settings$censoring$selections$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Explicit'
+  String get explicit => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.explicit', {}) ?? 'Explicit';
+
+  /// en: 'Explicit + clothed'
+  String get clothed => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.clothed', {}) ?? 'Explicit + clothed';
+
+  /// en: 'Faces'
+  String get faces => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.faces', {}) ?? 'Faces';
+
+  /// en: 'Eyes'
+  String get eyes => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.eyes', {}) ?? 'Eyes';
+
+  /// en: 'Everything'
+  String get everything => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.everything', {}) ?? 'Everything';
+
+  /// en: 'Nothing'
+  String get nothing => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.nothing', {}) ?? 'Nothing';
+}
+
+// Path: settings.censoring.groups
+class Translations$settings$censoring$groups$en {
+  Translations$settings$censoring$groups$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Head'
+  String get head => TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.head', {}) ?? 'Head';
+
+  /// en: 'Upper body'
+  String get upperBody => TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.upperBody', {}) ?? 'Upper body';
+
+  /// en: 'Lower body'
+  String get lowerBody => TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.lowerBody', {}) ?? 'Lower body';
+
+  /// en: 'Feet'
+  String get feet => TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.feet', {}) ?? 'Feet';
+}
+
+// Path: settings.censoring.parts
+class Translations$settings$censoring$parts$en {
+  Translations$settings$censoring$parts$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Face'
+  String get face => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.face', {}) ?? 'Face';
+
+  /// en: 'Eyes'
+  String get eyes => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.eyes', {}) ?? 'Eyes';
+
+  /// en: 'Mouth'
+  String get mouth => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.mouth', {}) ?? 'Mouth';
+
+  /// en: 'Head with hair'
+  String get head => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.head', {}) ?? 'Head with hair';
+
+  /// en: 'Female breasts, exposed'
+  String get breastsExposed => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.breastsExposed', {}) ?? 'Female breasts, exposed';
+
+  /// en: 'Nipples'
+  String get nipples => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.nipples', {}) ?? 'Nipples';
+
+  /// en: 'Female breasts, covered'
+  String get breastsCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.breastsCovered', {}) ?? 'Female breasts, covered';
+
+  /// en: 'Male chest, exposed'
+  String get maleChest => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.maleChest', {}) ?? 'Male chest, exposed';
+
+  /// en: 'Belly, exposed'
+  String get bellyExposed => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.bellyExposed', {}) ?? 'Belly, exposed';
+
+  /// en: 'Belly, covered'
+  String get bellyCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.bellyCovered', {}) ?? 'Belly, covered';
+
+  /// en: 'Armpits, exposed'
+  String get armpitsExposed => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.armpitsExposed', {}) ?? 'Armpits, exposed';
+
+  /// en: 'Armpits, covered'
+  String get armpitsCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.armpitsCovered', {}) ?? 'Armpits, covered';
+
+  /// en: 'Female genitals'
+  String get femaleGenitals => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.femaleGenitals', {}) ?? 'Female genitals';
+
+  /// en: 'Male genitals'
+  String get maleGenitals => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.maleGenitals', {}) ?? 'Male genitals';
+
+  /// en: 'Crotch, covered'
+  String get crotchCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.crotchCovered', {}) ?? 'Crotch, covered';
+
+  /// en: 'Buttocks, exposed'
+  String get buttocksExposed => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.buttocksExposed', {}) ?? 'Buttocks, exposed';
+
+  /// en: 'Buttocks, covered'
+  String get buttocksCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.buttocksCovered', {}) ?? 'Buttocks, covered';
+
+  /// en: 'Anus, exposed'
+  String get anusExposed => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.anusExposed', {}) ?? 'Anus, exposed';
+
+  /// en: 'Anus, covered'
+  String get anusCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.anusCovered', {}) ?? 'Anus, covered';
+
+  /// en: 'Feet, bare'
+  String get feetExposed => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.feetExposed', {}) ?? 'Feet, bare';
+
+  /// en: 'Feet, covered'
+  String get feetCovered => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.feetCovered', {}) ?? 'Feet, covered';
+}
+
+// Path: settings.censoring.support
+class Translations$settings$censoring$support$en {
+  Translations$settings$censoring$support$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Only recognized in photos'
+  String get photos => TranslationOverrides.string(_root.$meta, 'settings.censoring.support.photos', {}) ?? 'Only recognized in photos';
+
+  /// en: 'Only recognized in drawings'
+  String get drawings => TranslationOverrides.string(_root.$meta, 'settings.censoring.support.drawings', {}) ?? 'Only recognized in drawings';
+}
+
+// Path: settings.censoring.preset
+class Translations$settings$censoring$preset$en {
+  Translations$settings$censoring$preset$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Black box'
+  String get bars => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.bars', {}) ?? 'Black box';
+
+  /// en: 'Mosaic'
+  String get mosaic => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.mosaic', {}) ?? 'Mosaic';
+
+  /// en: 'Blur'
+  String get blur => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.blur', {}) ?? 'Blur';
+
+  /// en: 'Denied'
+  String get denied => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.denied', {}) ?? 'Denied';
+
+  /// en: 'Focus ring'
+  String get ring => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.ring', {}) ?? 'Focus ring';
+
+  /// en: 'Noise'
+  String get noise => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.noise', {}) ?? 'Noise';
+
+  /// en: 'Tape'
+  String get tape => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.tape', {}) ?? 'Tape';
+
+  /// en: 'Sticker'
+  String get stickers => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.stickers', {}) ?? 'Sticker';
+
+  /// en: 'Heart'
+  String get hearts => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.hearts', {}) ?? 'Heart';
+}
+
+// Path: settings.censoring.effects
+class Translations$settings$censoring$effects$en {
+  Translations$settings$censoring$effects$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'None'
+  String get none => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.none', {}) ?? 'None';
+
+  /// en: 'Color'
+  String get solid => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.solid', {}) ?? 'Color';
+
+  /// en: 'Mosaic'
+  String get mosaic => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.mosaic', {}) ?? 'Mosaic';
+
+  /// en: 'Blur'
+  String get blur => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.blur', {}) ?? 'Blur';
+
+  /// en: 'Noise'
+  String get noise => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.noise', {}) ?? 'Noise';
+
+  /// en: 'Stripes'
+  String get stripes => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.stripes', {}) ?? 'Stripes';
+
+  /// en: 'Emoji'
+  String get emoji => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.emoji', {}) ?? 'Emoji';
+
+  /// en: 'Words'
+  String get words => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.words', {}) ?? 'Words';
+}
+
+// Path: settings.censoring.shapes
+class Translations$settings$censoring$shapes$en {
+  Translations$settings$censoring$shapes$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Rectangle'
+  String get rectangle => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.rectangle', {}) ?? 'Rectangle';
+
+  /// en: 'Rounded'
+  String get rounded => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.rounded', {}) ?? 'Rounded';
+
+  /// en: 'Ellipse'
+  String get ellipse => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.ellipse', {}) ?? 'Ellipse';
+
+  /// en: 'Circle'
+  String get circle => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.circle', {}) ?? 'Circle';
+
+  /// en: 'Hexagon'
+  String get hexagon => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.hexagon', {}) ?? 'Hexagon';
+
+  /// en: 'Heart'
+  String get heart => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.heart', {}) ?? 'Heart';
+
+  /// en: 'Star'
+  String get star => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.star', {}) ?? 'Star';
+}
+
+// Path: settings.censoring.borders
+class Translations$settings$censoring$borders$en {
+  Translations$settings$censoring$borders$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'None'
+  String get none => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.none', {}) ?? 'None';
+
+  /// en: 'Solid'
+  String get solid => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.solid', {}) ?? 'Solid';
+
+  /// en: 'Dashed'
+  String get dashed => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.dashed', {}) ?? 'Dashed';
+
+  /// en: 'Double'
+  String get double => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.double', {}) ?? 'Double';
+
+  /// en: 'Glow'
+  String get glow => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.glow', {}) ?? 'Glow';
+}
+
+// Path: settings.censoring.textPlaces
+class Translations$settings$censoring$textPlaces$en {
+  Translations$settings$censoring$textPlaces$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Inside'
+  String get center => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlaces.center', {}) ?? 'Inside';
+
+  /// en: 'Above'
+  String get above => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlaces.above', {}) ?? 'Above';
+
+  /// en: 'Below'
+  String get below => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlaces.below', {}) ?? 'Below';
+}
+
+// Path: settings.censoring.contents
+class Translations$settings$censoring$contents$en {
+  Translations$settings$censoring$contents$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Both'
+  String get all => TranslationOverrides.string(_root.$meta, 'settings.censoring.contents.all', {}) ?? 'Both';
+
+  /// en: 'Drawings'
+  String get drawings => TranslationOverrides.string(_root.$meta, 'settings.censoring.contents.drawings', {}) ?? 'Drawings';
+
+  /// en: 'Photos'
+  String get photos => TranslationOverrides.string(_root.$meta, 'settings.censoring.contents.photos', {}) ?? 'Photos';
+}
+
+// Path: settings.censoring.details
+class Translations$settings$censoring$details$en {
+  Translations$settings$censoring$details$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Fast'
+  String get fast => TranslationOverrides.string(_root.$meta, 'settings.censoring.details.fast', {}) ?? 'Fast';
+
+  /// en: 'Balanced'
+  String get balanced => TranslationOverrides.string(_root.$meta, 'settings.censoring.details.balanced', {}) ?? 'Balanced';
+
+  /// en: 'Thorough'
+  String get thorough => TranslationOverrides.string(_root.$meta, 'settings.censoring.details.thorough', {}) ?? 'Thorough';
+}
+
+// Path: settings.censoring.facesValues
+class Translations$settings$censoring$facesValues$en {
+  Translations$settings$censoring$facesValues$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'All'
+  String get all => TranslationOverrides.string(_root.$meta, 'settings.censoring.facesValues.all', {}) ?? 'All';
+
+  /// en: 'Female'
+  String get female => TranslationOverrides.string(_root.$meta, 'settings.censoring.facesValues.female', {}) ?? 'Female';
+
+  /// en: 'Male'
+  String get male => TranslationOverrides.string(_root.$meta, 'settings.censoring.facesValues.male', {}) ?? 'Male';
+}
+
+// Path: settings.censoring.videosValues
+class Translations$settings$censoring$videosValues$en {
+  Translations$settings$censoring$videosValues$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Censor parts'
+  String get live => TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.live', {}) ?? 'Censor parts';
+
+  /// en: 'Censor parts, only checked pictures'
+  String get strict =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.strict', {}) ?? 'Censor parts, only checked pictures';
+
+  /// en: 'Blur completely'
+  String get blur => TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.blur', {}) ?? 'Blur completely';
+
+  /// en: 'Hide completely'
+  String get hide => TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.hide', {}) ?? 'Hide completely';
+
+  /// en: 'Don't censor'
+  String get show => TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.show', {}) ?? 'Don\'t censor';
+}
+
+// Path: settings.censoring.videosHelp
+class Translations$settings$censoring$videosHelp$en {
+  Translations$settings$censoring$videosHelp$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Smooth. Playback may wait at the beginning.'
+  String get live =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.videosHelp.live', {}) ?? 'Smooth. Playback may wait at the beginning.';
+
+  /// en: 'Every picture is checked before it's shown, so there are fewer of them.'
+  String get strict =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.videosHelp.strict', {}) ??
+      'Every picture is checked before it\'s shown, so there are fewer of them.';
+}
+
+// Path: settings.censoring.fallbacks
+class Translations$settings$censoring$fallbacks$en {
+  Translations$settings$censoring$fallbacks$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Blur'
+  String get blur => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallbacks.blur', {}) ?? 'Blur';
+
+  /// en: 'Hide'
+  String get hide => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallbacks.hide', {}) ?? 'Hide';
+
+  /// en: 'Show'
+  String get show => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallbacks.show', {}) ?? 'Show';
+}
+
 // Path: media.loading.stopReasons
 class Translations$media$loading$stopReasons$en {
   Translations$media$loading$stopReasons$en.internal(this._root);
@@ -5889,6 +6545,214 @@ extension on Translations {
             TranslationOverrides.string(_root.$meta, 'settings.video.videoBackendModeValues.mpv', {}) ?? 'MPV',
           'settings.video.videoBackendModeValues.mdk' =>
             TranslationOverrides.string(_root.$meta, 'settings.video.videoBackendModeValues.mdk', {}) ?? 'MDK',
+          'settings.censoring.title' => TranslationOverrides.string(_root.$meta, 'settings.censoring.title', {}) ?? 'Censoring',
+          'settings.censoring.enable' => TranslationOverrides.string(_root.$meta, 'settings.censoring.enable', {}) ?? 'Censor images automatically',
+          'settings.censoring.enableHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.enableHelp', {}) ??
+                'Body parts are recognized on this device, no image is uploaded for it.',
+          'settings.censoring.loadsModels' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.loadsModels', {}) ?? 'About 30 MB are loaded once for this.',
+          'settings.censoring.preview' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preview', {}) ?? 'Preview',
+          'settings.censoring.mode' => TranslationOverrides.string(_root.$meta, 'settings.censoring.mode', {}) ?? 'What to censor',
+          'settings.censoring.modes.parts' => TranslationOverrides.string(_root.$meta, 'settings.censoring.modes.parts', {}) ?? 'Selected parts',
+          'settings.censoring.modes.reverse' => TranslationOverrides.string(_root.$meta, 'settings.censoring.modes.reverse', {}) ?? 'Everything else',
+          'settings.censoring.modeHelp.parts' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.modeHelp.parts', {}) ?? 'Covers or highlights the parts selected below.',
+          'settings.censoring.modeHelp.reverse' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.modeHelp.reverse', {}) ??
+                'Only shows the parts selected below and covers everything else.',
+          'settings.censoring.background' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.background', {}) ?? 'Style of everything else',
+          'settings.censoring.hideWithoutAllowed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.hideWithoutAllowed', {}) ?? 'Also cover images without selected parts',
+          'settings.censoring.selection' => TranslationOverrides.string(_root.$meta, 'settings.censoring.selection', {}) ?? 'Selection',
+          'settings.censoring.selections.explicit' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.explicit', {}) ?? 'Explicit',
+          'settings.censoring.selections.clothed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.clothed', {}) ?? 'Explicit + clothed',
+          'settings.censoring.selections.faces' => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.faces', {}) ?? 'Faces',
+          'settings.censoring.selections.eyes' => TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.eyes', {}) ?? 'Eyes',
+          'settings.censoring.selections.everything' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.everything', {}) ?? 'Everything',
+          'settings.censoring.selections.nothing' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.selections.nothing', {}) ?? 'Nothing',
+          'settings.censoring.styleForAll' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.styleForAll', {}) ?? 'Style of all selected parts',
+          'settings.censoring.styleForAllHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.styleForAllHelp', {}) ?? 'Tap a part below to give it its own style.',
+          'settings.censoring.groups.head' => TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.head', {}) ?? 'Head',
+          'settings.censoring.groups.upperBody' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.upperBody', {}) ?? 'Upper body',
+          'settings.censoring.groups.lowerBody' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.lowerBody', {}) ?? 'Lower body',
+          'settings.censoring.groups.feet' => TranslationOverrides.string(_root.$meta, 'settings.censoring.groups.feet', {}) ?? 'Feet',
+          'settings.censoring.parts.face' => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.face', {}) ?? 'Face',
+          'settings.censoring.parts.eyes' => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.eyes', {}) ?? 'Eyes',
+          'settings.censoring.parts.mouth' => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.mouth', {}) ?? 'Mouth',
+          'settings.censoring.parts.head' => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.head', {}) ?? 'Head with hair',
+          'settings.censoring.parts.breastsExposed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.breastsExposed', {}) ?? 'Female breasts, exposed',
+          'settings.censoring.parts.nipples' => TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.nipples', {}) ?? 'Nipples',
+          'settings.censoring.parts.breastsCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.breastsCovered', {}) ?? 'Female breasts, covered',
+          'settings.censoring.parts.maleChest' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.maleChest', {}) ?? 'Male chest, exposed',
+          'settings.censoring.parts.bellyExposed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.bellyExposed', {}) ?? 'Belly, exposed',
+          'settings.censoring.parts.bellyCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.bellyCovered', {}) ?? 'Belly, covered',
+          'settings.censoring.parts.armpitsExposed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.armpitsExposed', {}) ?? 'Armpits, exposed',
+          'settings.censoring.parts.armpitsCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.armpitsCovered', {}) ?? 'Armpits, covered',
+          'settings.censoring.parts.femaleGenitals' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.femaleGenitals', {}) ?? 'Female genitals',
+          'settings.censoring.parts.maleGenitals' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.maleGenitals', {}) ?? 'Male genitals',
+          'settings.censoring.parts.crotchCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.crotchCovered', {}) ?? 'Crotch, covered',
+          'settings.censoring.parts.buttocksExposed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.buttocksExposed', {}) ?? 'Buttocks, exposed',
+          'settings.censoring.parts.buttocksCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.buttocksCovered', {}) ?? 'Buttocks, covered',
+          'settings.censoring.parts.anusExposed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.anusExposed', {}) ?? 'Anus, exposed',
+          'settings.censoring.parts.anusCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.anusCovered', {}) ?? 'Anus, covered',
+          'settings.censoring.parts.feetExposed' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.feetExposed', {}) ?? 'Feet, bare',
+          'settings.censoring.parts.feetCovered' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.parts.feetCovered', {}) ?? 'Feet, covered',
+          'settings.censoring.support.photos' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.support.photos', {}) ?? 'Only recognized in photos',
+          'settings.censoring.support.drawings' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.support.drawings', {}) ?? 'Only recognized in drawings',
+          'settings.censoring.style' => TranslationOverrides.string(_root.$meta, 'settings.censoring.style', {}) ?? 'Style',
+          'settings.censoring.presets' => TranslationOverrides.string(_root.$meta, 'settings.censoring.presets', {}) ?? 'Templates',
+          'settings.censoring.preset.bars' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.bars', {}) ?? 'Black box',
+          'settings.censoring.preset.mosaic' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.mosaic', {}) ?? 'Mosaic',
+          'settings.censoring.preset.blur' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.blur', {}) ?? 'Blur',
+          'settings.censoring.preset.denied' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.denied', {}) ?? 'Denied',
+          'settings.censoring.preset.ring' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.ring', {}) ?? 'Focus ring',
+          'settings.censoring.preset.noise' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.noise', {}) ?? 'Noise',
+          'settings.censoring.preset.tape' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.tape', {}) ?? 'Tape',
+          'settings.censoring.preset.stickers' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.stickers', {}) ?? 'Sticker',
+          'settings.censoring.preset.hearts' => TranslationOverrides.string(_root.$meta, 'settings.censoring.preset.hearts', {}) ?? 'Heart',
+          'settings.censoring.effect' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effect', {}) ?? 'Effect',
+          'settings.censoring.effects.none' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.none', {}) ?? 'None',
+          'settings.censoring.effects.solid' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.solid', {}) ?? 'Color',
+          'settings.censoring.effects.mosaic' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.mosaic', {}) ?? 'Mosaic',
+          'settings.censoring.effects.blur' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.blur', {}) ?? 'Blur',
+          'settings.censoring.effects.noise' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.noise', {}) ?? 'Noise',
+          'settings.censoring.effects.stripes' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.stripes', {}) ?? 'Stripes',
+          'settings.censoring.effects.emoji' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.emoji', {}) ?? 'Emoji',
+          'settings.censoring.effects.words' => TranslationOverrides.string(_root.$meta, 'settings.censoring.effects.words', {}) ?? 'Words',
+          'settings.censoring.noneHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.noneHelp', {}) ?? 'The part stays visible. Add a border to highlight it.',
+          'settings.censoring.strength' => TranslationOverrides.string(_root.$meta, 'settings.censoring.strength', {}) ?? 'Strength',
+          'settings.censoring.blockSize' => TranslationOverrides.string(_root.$meta, 'settings.censoring.blockSize', {}) ?? 'Block size',
+          'settings.censoring.stripeWidth' => TranslationOverrides.string(_root.$meta, 'settings.censoring.stripeWidth', {}) ?? 'Stripe width',
+          'settings.censoring.emojiSize' => TranslationOverrides.string(_root.$meta, 'settings.censoring.emojiSize', {}) ?? 'Emoji size',
+          'settings.censoring.wordSize' => TranslationOverrides.string(_root.$meta, 'settings.censoring.wordSize', {}) ?? 'Word size',
+          'settings.censoring.emoji' => TranslationOverrides.string(_root.$meta, 'settings.censoring.emoji', {}) ?? 'Emoji',
+          'settings.censoring.color' => TranslationOverrides.string(_root.$meta, 'settings.censoring.color', {}) ?? 'Color',
+          'settings.censoring.secondColor' => TranslationOverrides.string(_root.$meta, 'settings.censoring.secondColor', {}) ?? 'Second color',
+          'settings.censoring.wordColor' => TranslationOverrides.string(_root.$meta, 'settings.censoring.wordColor', {}) ?? 'Word color',
+          'settings.censoring.opacity' => TranslationOverrides.string(_root.$meta, 'settings.censoring.opacity', {}) ?? 'Opacity',
+          'settings.censoring.tint' => TranslationOverrides.string(_root.$meta, 'settings.censoring.tint', {}) ?? 'Tint',
+          'settings.censoring.shape' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shape', {}) ?? 'Shape',
+          'settings.censoring.shapes.rectangle' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.rectangle', {}) ?? 'Rectangle',
+          'settings.censoring.shapes.rounded' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.rounded', {}) ?? 'Rounded',
+          'settings.censoring.shapes.ellipse' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.ellipse', {}) ?? 'Ellipse',
+          'settings.censoring.shapes.circle' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.circle', {}) ?? 'Circle',
+          'settings.censoring.shapes.hexagon' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.hexagon', {}) ?? 'Hexagon',
+          'settings.censoring.shapes.heart' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.heart', {}) ?? 'Heart',
+          'settings.censoring.shapes.star' => TranslationOverrides.string(_root.$meta, 'settings.censoring.shapes.star', {}) ?? 'Star',
+          'settings.censoring.width' => TranslationOverrides.string(_root.$meta, 'settings.censoring.width', {}) ?? 'Width',
+          'settings.censoring.height' => TranslationOverrides.string(_root.$meta, 'settings.censoring.height', {}) ?? 'Height',
+          'settings.censoring.border' => TranslationOverrides.string(_root.$meta, 'settings.censoring.border', {}) ?? 'Border',
+          'settings.censoring.borders.none' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.none', {}) ?? 'None',
+          'settings.censoring.borders.solid' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.solid', {}) ?? 'Solid',
+          'settings.censoring.borders.dashed' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.dashed', {}) ?? 'Dashed',
+          'settings.censoring.borders.double' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.double', {}) ?? 'Double',
+          'settings.censoring.borders.glow' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borders.glow', {}) ?? 'Glow',
+          'settings.censoring.borderColor' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borderColor', {}) ?? 'Border color',
+          'settings.censoring.borderWidth' => TranslationOverrides.string(_root.$meta, 'settings.censoring.borderWidth', {}) ?? 'Border thickness',
+          'settings.censoring.text' => TranslationOverrides.string(_root.$meta, 'settings.censoring.text', {}) ?? 'Text',
+          'settings.censoring.textsHint' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textsHint', {}) ?? 'One per line',
+          'settings.censoring.textsHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.textsHelp', {}) ?? 'With several lines, each part shows one of them.',
+          'settings.censoring.textColor' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textColor', {}) ?? 'Text color',
+          'settings.censoring.textOutlineColor' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.textOutlineColor', {}) ?? 'Text outline',
+          'settings.censoring.textSize' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textSize', {}) ?? 'Text size',
+          'settings.censoring.textPlace' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlace', {}) ?? 'Text position',
+          'settings.censoring.textPlaces.center' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlaces.center', {}) ?? 'Inside',
+          'settings.censoring.textPlaces.above' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlaces.above', {}) ?? 'Above',
+          'settings.censoring.textPlaces.below' => TranslationOverrides.string(_root.$meta, 'settings.censoring.textPlaces.below', {}) ?? 'Below',
+          'settings.censoring.useForAll' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.useForAll', {}) ?? 'Use for all selected parts',
+          'settings.censoring.usedForAll' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.usedForAll', {}) ?? 'All selected parts use this style now',
+          'settings.censoring.resetStyle' => TranslationOverrides.string(_root.$meta, 'settings.censoring.resetStyle', {}) ?? 'Reset style',
+          'settings.censoring.resetAll' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.resetAll', {}) ?? 'Reset all censoring settings',
+          'settings.censoring.resetAllQuestion' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.resetAllQuestion', {}) ??
+                'Reset all censoring settings, including the style of each part?',
+          'settings.censoring.recognition' => TranslationOverrides.string(_root.$meta, 'settings.censoring.recognition', {}) ?? 'Recognition',
+          'settings.censoring.content' => TranslationOverrides.string(_root.$meta, 'settings.censoring.content', {}) ?? 'Images to expect',
+          'settings.censoring.contents.all' => TranslationOverrides.string(_root.$meta, 'settings.censoring.contents.all', {}) ?? 'Both',
+          'settings.censoring.contents.drawings' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.contents.drawings', {}) ?? 'Drawings',
+          'settings.censoring.contents.photos' => TranslationOverrides.string(_root.$meta, 'settings.censoring.contents.photos', {}) ?? 'Photos',
+          'settings.censoring.contentHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.contentHelp', {}) ?? 'Choosing only one of them is faster.',
+          'settings.censoring.detail' => TranslationOverrides.string(_root.$meta, 'settings.censoring.detail', {}) ?? 'Accuracy',
+          'settings.censoring.details.fast' => TranslationOverrides.string(_root.$meta, 'settings.censoring.details.fast', {}) ?? 'Fast',
+          'settings.censoring.details.balanced' => TranslationOverrides.string(_root.$meta, 'settings.censoring.details.balanced', {}) ?? 'Balanced',
+          'settings.censoring.details.thorough' => TranslationOverrides.string(_root.$meta, 'settings.censoring.details.thorough', {}) ?? 'Thorough',
+          'settings.censoring.detailHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.detailHelp', {}) ??
+                'Thorough also finds small parts, but takes much longer.',
+          'settings.censoring.sensitivity' => TranslationOverrides.string(_root.$meta, 'settings.censoring.sensitivity', {}) ?? 'Sensitivity',
+          'settings.censoring.sensitivityHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.sensitivityHelp', {}) ??
+                'Higher values miss less, but also cover things by mistake.',
+          'settings.censoring.faces' => TranslationOverrides.string(_root.$meta, 'settings.censoring.faces', {}) ?? 'Faces',
+          'settings.censoring.facesValues.all' => TranslationOverrides.string(_root.$meta, 'settings.censoring.facesValues.all', {}) ?? 'All',
+          'settings.censoring.facesValues.female' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.facesValues.female', {}) ?? 'Female',
+          'settings.censoring.facesValues.male' => TranslationOverrides.string(_root.$meta, 'settings.censoring.facesValues.male', {}) ?? 'Male',
+          'settings.censoring.facesHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.facesHelp', {}) ??
+                'Can only be told apart in photos. Other faces always count.',
+          'settings.censoring.whereTitle' => TranslationOverrides.string(_root.$meta, 'settings.censoring.whereTitle', {}) ?? 'Where',
+          'settings.censoring.thumbnails' => TranslationOverrides.string(_root.$meta, 'settings.censoring.thumbnails', {}) ?? 'Censor thumbnails',
+          'settings.censoring.thumbnailsHelp' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.thumbnailsHelp', {}) ?? 'Otherwise only opened images are censored.',
+          'settings.censoring.videos' => TranslationOverrides.string(_root.$meta, 'settings.censoring.videos', {}) ?? 'Videos',
+          'settings.censoring.videosValues.live' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.live', {}) ?? 'Censor parts',
+          'settings.censoring.videosValues.strict' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.strict', {}) ?? 'Censor parts, only checked pictures',
+          'settings.censoring.videosValues.blur' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.blur', {}) ?? 'Blur completely',
+          'settings.censoring.videosValues.hide' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.hide', {}) ?? 'Hide completely',
+          'settings.censoring.videosValues.show' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosValues.show', {}) ?? 'Don\'t censor',
+          'settings.censoring.videosHelp.live' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosHelp.live', {}) ?? 'Smooth. Playback may wait at the beginning.',
+          'settings.censoring.videosHelp.strict' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.videosHelp.strict', {}) ??
+                'Every picture is checked before it\'s shown, so there are fewer of them.',
+          'settings.censoring.fallback' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.fallback', {}) ?? 'Images which can\'t be checked',
+          'settings.censoring.fallbacks.blur' => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallbacks.blur', {}) ?? 'Blur',
+          'settings.censoring.fallbacks.hide' => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallbacks.hide', {}) ?? 'Hide',
+          'settings.censoring.fallbacks.show' => TranslationOverrides.string(_root.$meta, 'settings.censoring.fallbacks.show', {}) ?? 'Show',
+          'settings.censoring.limits' => TranslationOverrides.string(_root.$meta, 'settings.censoring.limits', {}) ?? 'Recognition isn\'t perfect: parts can be missed or covered by mistake, especially small or unusual ones. Downloaded and shared files are not censored.',
           'settings.downloads.fromNextItemInQueue' =>
             TranslationOverrides.string(_root.$meta, 'settings.downloads.fromNextItemInQueue', {}) ?? 'From next item in queue',
           'settings.downloads.pleaseProvideStoragePermission' =>
@@ -6544,6 +7408,9 @@ extension on Translations {
           'settings.version' => TranslationOverrides.string(_root.$meta, 'settings.version', {}) ?? 'Version',
           'comments.title' => TranslationOverrides.string(_root.$meta, 'comments.title', {}) ?? 'Comments',
           'comments.noComments' => TranslationOverrides.string(_root.$meta, 'comments.noComments', {}) ?? 'No comments',
+          _ => null,
+        } ??
+        switch (path) {
           'comments.noBooruAPIForComments' =>
             TranslationOverrides.string(_root.$meta, 'comments.noBooruAPIForComments', {}) ??
                 'This Booru doesn\'t have comments or there is no API for them',
@@ -6758,9 +7625,6 @@ extension on Translations {
             TranslationOverrides.string(_root.$meta, 'mobileHome.selectBooruForWebview', {}) ?? 'Select booru for webview',
           'mobileHome.lockApp' => TranslationOverrides.string(_root.$meta, 'mobileHome.lockApp', {}) ?? 'Lock app',
           'mobileHome.fileAlreadyExists' => TranslationOverrides.string(_root.$meta, 'mobileHome.fileAlreadyExists', {}) ?? 'File already exists',
-          _ => null,
-        } ??
-        switch (path) {
           'mobileHome.failedToDownload' => TranslationOverrides.string(_root.$meta, 'mobileHome.failedToDownload', {}) ?? 'Failed to download',
           'mobileHome.cancelledByUser' => TranslationOverrides.string(_root.$meta, 'mobileHome.cancelledByUser', {}) ?? 'Cancelled by user',
           'mobileHome.saveAnyway' => TranslationOverrides.string(_root.$meta, 'mobileHome.saveAnyway', {}) ?? 'Save anyway',

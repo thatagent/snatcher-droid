@@ -32,6 +32,7 @@ import 'package:lolisnatcher/src/widgets/common/preserve_media_animations.dart';
 import 'package:lolisnatcher/src/widgets/common/transparent_pointer.dart';
 import 'package:lolisnatcher/src/widgets/image/image_viewer.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
+import 'package:lolisnatcher/src/widgets/video/censored_video.dart';
 import 'package:lolisnatcher/src/widgets/video/loli_controls.dart';
 
 // TODO remove setState use
@@ -862,7 +863,11 @@ class VideoViewerState extends State<VideoViewer> {
               context: context,
               controller: fullscreenViewController,
               scaleStateController: fullscreenScaleController,
-              child: controllerProvider,
+              child: CensoredVideo(
+                controller: videoController.value!,
+                url: widget.booruItem.fileURL,
+                child: controllerProvider,
+              ),
             ),
           ),
         ),
@@ -1144,7 +1149,11 @@ class VideoViewerState extends State<VideoViewer> {
                                       return const Center(child: CircularProgressIndicator());
                                     }
                                   },
-                                  child: Chewie(controller: chewieController.value!),
+                                  child: CensoredVideo(
+                                    controller: videoController.value!,
+                                    url: widget.booruItem.fileURL,
+                                    child: Chewie(controller: chewieController.value!),
+                                  ),
                                 ),
                               ),
                             ),

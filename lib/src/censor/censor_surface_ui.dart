@@ -15,12 +15,32 @@ class UiCensorSurface implements CensorSurface {
     : width = size?.width ?? source.width.toDouble(),
       height = size?.height ?? source.height.toDouble();
 
+  static ui.Image? loadedNoiseTile;
+  static Future<ui.Image>? _noiseTile;
+
+  /// See [CensorNoise.tile].
+  static Future<ui.Image> loadNoiseTile() => _noiseTile ??= () async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(CensorNoise.tile);
+    final descriptor = ui.ImageDescriptor.raw(
+      buffer,
+      width: CensorNoise.size,
+      height: CensorNoise.size,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
+    final codec = await descriptor.instantiateCodec();
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    descriptor.dispose();
+    buffer.dispose();
+    return loadedNoiseTile = image;
+  }();
+
   final ui.Canvas canvas;
 
   /// Can have another resolution than the canvas.
   final ui.Image source;
 
-  /// See [CensorNoise.tile].
+  /// See [loadNoiseTile].
   final ui.Image? noiseTile;
   final bool isOverlay;
 

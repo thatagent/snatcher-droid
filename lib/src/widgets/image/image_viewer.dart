@@ -14,6 +14,7 @@ import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:image/image.dart' as img;
 
+import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/data/booru.dart';
 import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
@@ -25,6 +26,7 @@ import 'package:lolisnatcher/src/utils/dio_network.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/media_loading.dart';
 import 'package:lolisnatcher/src/widgets/common/preserve_media_animations.dart';
+import 'package:lolisnatcher/src/widgets/image/censored_image.dart';
 import 'package:lolisnatcher/src/widgets/image/custom_network_image.dart';
 import 'package:lolisnatcher/src/widgets/image/html_image.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
@@ -112,6 +114,7 @@ class ImageViewerState extends State<ImageViewer> {
   StreamSubscription<PhotoViewControllerValue>? viewStateSubscription;
   StreamSubscription<PhotoViewScaleState>? scaleStateSubscription;
   int _loadGeneration = 0;
+  late final StreamSubscription<CensorConfig> censoringSubscription;
 
   String imageFolder = 'media';
   int? widthLimit;
@@ -223,6 +226,8 @@ class ImageViewerState extends State<ImageViewer> {
     viewStateSubscription = viewController.outputStateStream.listen(onViewStateChanged);
     scaleStateSubscription = scaleController.outputScaleStateStream.listen(onScaleStateChanged);
 
+    censoringSubscription = settingsHandler.censoring.listen((_) => onCensoringChanged());
+
     calcWidthLimit(MediaQuery.sizeOf(NavigationHandler.instance.navContext).width);
 
     if (isFirstBuild.value) {
@@ -251,6 +256,14 @@ class ImageViewerState extends State<ImageViewer> {
         resetZoom();
       }
     }
+  }
+
+  void onCensoringChanged() {
+    // Elements load the image again themselves
+    if (!mounted || kIsWeb || isStopped.value) return;
+
+    stopLoading(reason: .reset);
+    initViewer(true);
   }
 
   bool get useFullImage => settingsHandler.galleryMode.isFullRes
@@ -524,6 +537,8 @@ class ImageViewerState extends State<ImageViewer> {
             withCaptchaCheck: withCaptchaCheck,
           );
 
+    provider = CensoredImage.wrap(provider, url: url, isThumbnail: false, isInGrid: false);
+
     // scale image only if it's not an animation, scaling is allowed, not on desktop and item is not marked as noScale
     if (!widget.booruItem.mediaType.value.isAnimation &&
         !settingsHandler.disableImageScaling &&
@@ -577,6 +592,7 @@ class ImageViewerState extends State<ImageViewer> {
 
     viewStateSubscription?.cancel();
     scaleStateSubscription?.cancel();
+    censoringSubscription.cancel();
     scaleController.dispose();
     viewController.dispose();
     disposeNotifiers();
@@ -849,9 +865,21 @@ class ImageViewerState extends State<ImageViewer> {
           final int adaptiveWidth = kMaxTileMemoryBudget ~/ (kMaxTextureHeight * 4 * slices.length);
           final int tileWidth = adaptiveWidth.clamp(256, widthLimit ?? 4096);
 
-          tiledProviders = slices.map((s) {
+          final providers = await CensoredImage.wrapSlices(
+            [for (final slice in slices) MemoryImage(slice)],
+            url: url,
+            descriptor: descriptor,
+            sliceHeight: kMaxTextureHeight,
+          );
+          if (!_isCurrentLoad(loadGeneration)) {
+            descriptor.dispose();
+            buffer.dispose();
+            return;
+          }
+
+          tiledProviders = providers.map((provider) {
             return ResizeImage(
-                  MemoryImage(s),
+                  provider,
                   width: tileWidth,
                   policy: ResizeImagePolicy.fit,
                   allowUpscaling: false,

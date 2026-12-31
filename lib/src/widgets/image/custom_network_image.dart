@@ -508,13 +508,14 @@ class CustomNetworkAvifImage extends ImageProvider<custom_network_image.CustomNe
   @override
   ImageStreamCompleter loadImage(
     custom_network_image.CustomNetworkImage key,
-    ImageDecoderCallback decode,
-  ) {
+    ImageDecoderCallback decode, {
+    AvifCodec Function(AvifCodec codec)? wrapCodec,
+  }) {
     final StreamController<ImageChunkEvent> chunkEvents = StreamController<ImageChunkEvent>();
 
     return AvifImageStreamCompleter(
       key: key,
-      codec: _loadAsync(key as CustomNetworkAvifImage, chunkEvents, decode),
+      codec: _loadAsync(key as CustomNetworkAvifImage, chunkEvents, wrapCodec),
       scale: key.scale,
       debugLabel: key.url,
       informationCollector: () => <DiagnosticsNode>[
@@ -532,7 +533,7 @@ class CustomNetworkAvifImage extends ImageProvider<custom_network_image.CustomNe
   Future<AvifCodec> _loadAsync(
     CustomNetworkAvifImage key,
     StreamController<ImageChunkEvent> chunkEvents,
-    ImageDecoderCallback decode,
+    AvifCodec Function(AvifCodec codec)? wrapCodec,
   ) async {
     try {
       assert(key == this, 'The $runtimeType cannot be reused after disposing.');
@@ -569,7 +570,7 @@ class CustomNetworkAvifImage extends ImageProvider<custom_network_image.CustomNe
               overrideDurationMs: -1,
             );
       await codec.ready();
-      return codec;
+      return wrapCodec == null ? codec : wrapCodec(codec);
     } catch (e) {
       if (onError != null) {
         onError?.call(e);

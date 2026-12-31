@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -296,6 +297,7 @@ class HtmlVideoCensor {
     final generation = _generation;
     final picture = _capture(video, _maxCheckedSize);
     if (picture == null) return false;
+    final preview = _readPreview(picture);
 
     final job = CensorService.instance.censorPicture(
       picture,
@@ -310,7 +312,7 @@ class HtmlVideoCensor {
       return false;
     }
 
-    _timeline.add(time, CensorHit.resolve(result.findings!, CensorService.config));
+    _timeline.add(time, CensorHit.resolve(result.findings!, CensorService.config), preview: preview);
     if (!_isReady || _isWaiting) _requestFrame();
     return true;
   }
@@ -324,6 +326,21 @@ class HtmlVideoCensor {
     } catch (_) {
       return null;
     }
+  }
+
+  static final web.OffscreenCanvasRenderingContext2D _previewContext =
+      web.OffscreenCanvas(
+            CensorPreviewPixels.size,
+            CensorPreviewPixels.size,
+          ).getContext('2d', {'willReadFrequently': true}.jsify())!
+          as web.OffscreenCanvasRenderingContext2D;
+
+  static CensorPreviewPixels _readPreview(web.ImageBitmap picture) {
+    const size = CensorPreviewPixels.size;
+    _previewContext.drawImage(picture, 0, 0, size, size);
+    return CensorPreviewPixels(
+      Uint8List.sublistView(_previewContext.getImageData(0, 0, size, size).data.toDart),
+    );
   }
 
   static (int, int) _fit(web.HTMLVideoElement video, int maxSize) {

@@ -12,6 +12,7 @@ import 'package:lolisnatcher/src/pages/about_page.dart';
 import 'package:lolisnatcher/src/pages/loli_sync_page.dart';
 import 'package:lolisnatcher/src/pages/settings/backup_restore_page.dart';
 import 'package:lolisnatcher/src/pages/settings/booru_page.dart';
+import 'package:lolisnatcher/src/pages/settings/censoring_page.dart';
 import 'package:lolisnatcher/src/pages/settings/database_page.dart';
 import 'package:lolisnatcher/src/pages/settings/debug_page.dart';
 import 'package:lolisnatcher/src/pages/settings/gallery_page.dart';
@@ -81,6 +82,11 @@ class SettingsPage extends StatelessWidget {
                 name: context.loc.settings.video.title,
                 icon: const Icon(Icons.video_settings),
                 page: () => const VideoSettingsPage(),
+              ),
+              SettingsButton(
+                name: context.loc.settings.censoring.title,
+                icon: const Icon(Icons.blur_on),
+                page: () => const CensoringPage(),
               ),
               SettingsButton(
                 name: context.loc.settings.cache.title,

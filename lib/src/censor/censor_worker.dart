@@ -19,6 +19,7 @@ import 'package:lolisnatcher/src/censor/censor_motion.dart';
 import 'package:lolisnatcher/src/censor/censor_protocol_web.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 import 'package:lolisnatcher/src/censor/censor_surface_web.dart';
+import 'package:lolisnatcher/src/censor/censor_turns.dart';
 
 @JS('self')
 external web.DedicatedWorkerGlobalScope get _scope;
@@ -65,34 +66,16 @@ extension type _ImageDecoder._(JSObject _) implements JSObject {
   external void close();
 }
 
-/// Only one model runs at a time. Tasks with a higher priority don't have to
-/// wait until a long animation is done.
-abstract final class _Turns {
-  static final List<(int, Completer<void>)> _waiting = [];
-  static bool _isBusy = false;
+final CensorTurns _turns = CensorTurns();
 
-  static Future<T> run<T>(CensorTask task, Future<T> Function() action) async {
-    // A model blocks everything, this receives the messages sent in the meantime
-    await Future<void>.delayed(Duration.zero);
+Future<T> _runInTurn<T>(CensorTask task, Future<T> Function() action) async {
+  // A model blocks everything, this receives the messages sent in the meantime
+  await Future<void>.delayed(Duration.zero);
+  _checkCancelled(task);
+  return _turns.run(task.priority, () {
     _checkCancelled(task);
-    if (_isBusy) {
-      final turn = Completer<void>();
-      final index = _waiting.indexWhere((other) => other.$1 < task.priority);
-      _waiting.insert(index < 0 ? _waiting.length : index, (task.priority, turn));
-      await turn.future;
-    }
-    _isBusy = true;
-    try {
-      _checkCancelled(task);
-      return await action();
-    } finally {
-      if (_waiting.isEmpty) {
-        _isBusy = false;
-      } else {
-        _waiting.removeAt(0).$2.complete();
-      }
-    }
-  }
+    return action();
+  });
 }
 
 final Set<int> _running = {};
@@ -228,7 +211,7 @@ abstract final class _Models {
     }.toList();
     if (missing.isNotEmpty) {
       final files = await Future.wait([for (final model in missing) _once(_files, model, () => _download(model))]);
-      await _Turns.run(task, () async {
+      await _runInTurn(task, () async {
         await _loadRuntime(useGpu: task.useGpu);
         for (final (index, model) in missing.indexed) {
           await _once(_sessions, model, () => _create(model, files[index]));
@@ -240,7 +223,7 @@ abstract final class _Models {
 
     final findings = <CensorFinding>[];
     for (final pass in passes) {
-      findings.addAll(await _Turns.run(task, () => _checkPass(pass, image, width, height)));
+      findings.addAll(await _runInTurn(task, () => _checkPass(pass, image, width, height)));
     }
     return findings;
   }

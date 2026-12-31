@@ -11,6 +11,7 @@ import 'package:dio/dio.dart';
 import 'package:lolisnatcher/src/boorus/booru_type.dart';
 import 'package:lolisnatcher/src/boorus/idol_sankaku_handler.dart';
 import 'package:lolisnatcher/src/boorus/sankaku_handler.dart';
+import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/data/booru.dart';
 import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/handlers/booru_handler_factory.dart';
@@ -22,6 +23,7 @@ import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/utils/tools.dart';
 import 'package:lolisnatcher/src/widgets/common/thumbnail_loading.dart';
+import 'package:lolisnatcher/src/widgets/image/censored_image.dart';
 import 'package:lolisnatcher/src/widgets/image/custom_network_image.dart';
 import 'package:lolisnatcher/src/widgets/image/html_image.dart';
 import 'package:lolisnatcher/src/widgets/preview/shimmer_builder.dart';
@@ -118,6 +120,7 @@ class _ThumbnailState extends State<_ThumbnailImage> {
   ImageStreamListener? mainImageListener, extraImageListener;
   ImageStream? mainImageStream, extraImageStream;
   int _loadGeneration = 0;
+  late final StreamSubscription<CensorConfig> censoringSubscription;
 
   bool isBlurred = true;
 
@@ -126,6 +129,16 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     super.initState();
 
     currentUrl = widget.item.thumbnailURL;
+    censoringSubscription = settingsHandler.censoring.listen((_) => onCensoringChanged());
+  }
+
+  void onCensoringChanged() {
+    // Elements load the image again themselves
+    if (!mounted || (kIsWeb && useElements && mainElement.value != null)) return;
+
+    mainProvider.value = null;
+    extraProvider.value = null;
+    unawaited(restartLoading());
   }
 
   @override
@@ -154,7 +167,7 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     }
     final String url = isMain ? thumbURL : widget.item.thumbnailURL;
     final bool isAvif = url.contains('.avif');
-    final ImageProvider provider = isAvif
+    ImageProvider provider = isAvif
         ? CustomNetworkAvifImage(
             url,
             cancelToken: isMain ? mainCancelToken : extraCancelToken,
@@ -209,6 +222,13 @@ class _ThumbnailState extends State<_ThumbnailImage> {
             },
             withCaptchaCheck: withCaptchaCheck,
           );
+
+    provider = CensoredImage.wrap(
+      provider,
+      url: url,
+      isThumbnail: true,
+      isInGrid: widget.isStandalone,
+    );
 
     // on desktop devicePixelRatio is not working?
     final bool shouldResize = (thumbWidth != null || thumbHeight != null) && (kIsWeb || !PlatformExt.isDesktop);
@@ -533,11 +553,11 @@ class _ThumbnailState extends State<_ThumbnailImage> {
         continue;
       }
 
-      switch (provider) {
-        case CustomNetworkImage _:
+      switch (CensoredImage.unwrap(provider)) {
+        case final CustomNetworkImage provider:
           await provider.deleteCacheFile();
           break;
-        case CustomNetworkAvifImage _:
+        case final CustomNetworkAvifImage provider:
           await provider.deleteCacheFile();
           break;
       }
@@ -546,6 +566,7 @@ class _ThumbnailState extends State<_ThumbnailImage> {
 
   @override
   void dispose() {
+    censoringSubscription.cancel();
     disposables();
     disposeNotifiers();
     super.dispose();

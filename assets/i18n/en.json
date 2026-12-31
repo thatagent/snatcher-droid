@@ -641,6 +641,189 @@
                 "mdk": "MDK"
             }
         },
+        "censoring": {
+            "title": "Censoring",
+            "enable": "Censor images automatically",
+            "enableHelp": "Body parts are recognized on this device, no image is uploaded for it.",
+            "loadsModels": "About 30 MB are loaded once for this.",
+            "preview": "Preview",
+            "mode": "What to censor",
+            "modes": {
+                "parts": "Selected parts",
+                "reverse": "Everything else"
+            },
+            "modeHelp": {
+                "parts": "Covers or highlights the parts selected below.",
+                "reverse": "Only shows the parts selected below and covers everything else."
+            },
+            "background": "Style of everything else",
+            "hideWithoutAllowed": "Also cover images without selected parts",
+            "selection": "Selection",
+            "selections": {
+                "explicit": "Explicit",
+                "clothed": "Explicit + clothed",
+                "faces": "Faces",
+                "eyes": "Eyes",
+                "everything": "Everything",
+                "nothing": "Nothing"
+            },
+            "styleForAll": "Style of all selected parts",
+            "styleForAllHelp": "Tap a part below to give it its own style.",
+            "groups": {
+                "head": "Head",
+                "upperBody": "Upper body",
+                "lowerBody": "Lower body",
+                "feet": "Feet"
+            },
+            "parts": {
+                "face": "Face",
+                "eyes": "Eyes",
+                "mouth": "Mouth",
+                "head": "Head with hair",
+                "breastsExposed": "Female breasts, exposed",
+                "nipples": "Nipples",
+                "breastsCovered": "Female breasts, covered",
+                "maleChest": "Male chest, exposed",
+                "bellyExposed": "Belly, exposed",
+                "bellyCovered": "Belly, covered",
+                "armpitsExposed": "Armpits, exposed",
+                "armpitsCovered": "Armpits, covered",
+                "femaleGenitals": "Female genitals",
+                "maleGenitals": "Male genitals",
+                "crotchCovered": "Crotch, covered",
+                "buttocksExposed": "Buttocks, exposed",
+                "buttocksCovered": "Buttocks, covered",
+                "anusExposed": "Anus, exposed",
+                "anusCovered": "Anus, covered",
+                "feetExposed": "Feet, bare",
+                "feetCovered": "Feet, covered"
+            },
+            "support": {
+                "photos": "Only recognized in photos",
+                "drawings": "Only recognized in drawings"
+            },
+            "style": "Style",
+            "presets": "Templates",
+            "preset": {
+                "bars": "Black box",
+                "mosaic": "Mosaic",
+                "blur": "Blur",
+                "denied": "Denied",
+                "ring": "Focus ring",
+                "noise": "Noise",
+                "tape": "Tape",
+                "stickers": "Sticker",
+                "hearts": "Heart"
+            },
+            "effect": "Effect",
+            "effects": {
+                "none": "None",
+                "solid": "Color",
+                "mosaic": "Mosaic",
+                "blur": "Blur",
+                "noise": "Noise",
+                "stripes": "Stripes",
+                "emoji": "Emoji",
+                "words": "Words"
+            },
+            "noneHelp": "The part stays visible. Add a border to highlight it.",
+            "strength": "Strength",
+            "blockSize": "Block size",
+            "stripeWidth": "Stripe width",
+            "emojiSize": "Emoji size",
+            "wordSize": "Word size",
+            "emoji": "Emoji",
+            "color": "Color",
+            "secondColor": "Second color",
+            "wordColor": "Word color",
+            "opacity": "Opacity",
+            "tint": "Tint",
+            "shape": "Shape",
+            "shapes": {
+                "rectangle": "Rectangle",
+                "rounded": "Rounded",
+                "ellipse": "Ellipse",
+                "circle": "Circle",
+                "hexagon": "Hexagon",
+                "heart": "Heart",
+                "star": "Star"
+            },
+            "width": "Width",
+            "height": "Height",
+            "border": "Border",
+            "borders": {
+                "none": "None",
+                "solid": "Solid",
+                "dashed": "Dashed",
+                "double": "Double",
+                "glow": "Glow"
+            },
+            "borderColor": "Border color",
+            "borderWidth": "Border thickness",
+            "text": "Text",
+            "textsHint": "One per line",
+            "textsHelp": "With several lines, each part shows one of them.",
+            "textColor": "Text color",
+            "textOutlineColor": "Text outline",
+            "textSize": "Text size",
+            "textPlace": "Text position",
+            "textPlaces": {
+                "center": "Inside",
+                "above": "Above",
+                "below": "Below"
+            },
+            "useForAll": "Use for all selected parts",
+            "usedForAll": "All selected parts use this style now",
+            "resetStyle": "Reset style",
+            "resetAll": "Reset all censoring settings",
+            "resetAllQuestion": "Reset all censoring settings, including the style of each part?",
+            "recognition": "Recognition",
+            "content": "Images to expect",
+            "contents": {
+                "all": "Both",
+                "drawings": "Drawings",
+                "photos": "Photos"
+            },
+            "contentHelp": "Choosing only one of them is faster.",
+            "detail": "Accuracy",
+            "details": {
+                "fast": "Fast",
+                "balanced": "Balanced",
+                "thorough": "Thorough"
+            },
+            "detailHelp": "Thorough also finds small parts, but takes much longer.",
+            "sensitivity": "Sensitivity",
+            "sensitivityHelp": "Higher values miss less, but also cover things by mistake.",
+            "faces": "Faces",
+            "facesValues": {
+                "all": "All",
+                "female": "Female",
+                "male": "Male"
+            },
+            "facesHelp": "Can only be told apart in photos. Other faces always count.",
+            "whereTitle": "Where",
+            "thumbnails": "Censor thumbnails",
+            "thumbnailsHelp": "Otherwise only opened images are censored.",
+            "videos": "Videos",
+            "videosValues": {
+                "live": "Censor parts",
+                "strict": "Censor parts, only checked pictures",
+                "blur": "Blur completely",
+                "hide": "Hide completely",
+                "show": "Don't censor"
+            },
+            "videosHelp": {
+                "live": "Smooth. Playback may wait at the beginning.",
+                "strict": "Every picture is checked before it's shown, so there are fewer of them."
+            },
+            "fallback": "Images which can't be checked",
+            "fallbacks": {
+                "blur": "Blur",
+                "hide": "Hide",
+                "show": "Show"
+            },
+            "limits": "Recognition isn't perfect: parts can be missed or covered by mistake, especially small or unusual ones. Downloaded and shared files are not censored."
+        },
         "downloads": {
             "fromNextItemInQueue": "From next item in queue",
             "pleaseProvideStoragePermission": "Please provide storage permission in order to download files",
