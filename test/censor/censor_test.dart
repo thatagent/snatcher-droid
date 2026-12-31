@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
 import 'package:lolisnatcher/src/censor/censor_motion.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 import 'package:lolisnatcher/src/censor/censor_surface_ui.dart';
@@ -61,6 +63,7 @@ void main() {
         fallback: CensorFallback.hide,
         background: const CensorStyle(effect: CensorEffect.noise, strength: 3),
         hideWithoutAllowed: false,
+        mergeStyles: true,
         parts: const {
           CensorPart.femaleGenitals: CensorPartConfig(
             enabled: true,
@@ -249,6 +252,143 @@ void main() {
           }
         }
       }
+    });
+  });
+
+  group('overlapping parts', () {
+    const box = CensorStyle(effect: CensorEffect.solid, shape: CensorShape.rectangle, color: _red);
+    const parts = [CensorPart.face, CensorPart.breastsCovered, CensorPart.crotchCovered];
+    CensorConfig config(List<CensorStyle> styles, {bool reverse = false}) => CensorConfig(reverse: reverse).withParts({
+      for (final (index, part) in parts.indexed)
+        part: CensorPartConfig(enabled: true, style: styles[index % styles.length]),
+    });
+    List<CensorArea> create(CensorConfig config, List<CensorHit> hits, [CensorOverlaps? overlaps]) =>
+        CensorLayout.create(hits, config, 1000, 1000, overlaps: overlaps);
+
+    test('share a box if they look the same', () {
+      final hits = [_hit(0.1, 0.1, 0.4, 0.4), _hit(0.35, 0.1, 0.7, 0.4, part: CensorPart.breastsCovered)];
+      // Sizes and texts don't matter
+      final area = create(
+        config([
+          box,
+          box.copyWith(width: 1.1, texts: ['No']),
+        ]),
+        hits,
+      ).single;
+      expect(area.outlines, hasLength(1));
+      expect(area.box.left, lessThan(100));
+      expect(area.box.right, greaterThan(700));
+      expect(area.textStyle.texts, ['No']);
+
+      expect(create(config([box]), [hits.first, _hit(0.6, 0.6, 0.9, 0.9)]), hasLength(2));
+      expect(create(config([box, box.copyWith(color: _blue)]), hits), hasLength(2));
+      expect(create(config([box, box.copyWith(color: _blue)]).copyWith(mergeStyles: true), hits), hasLength(1));
+    });
+
+    test('keep their shapes if a common box would cover too much', () async {
+      final hits = [_hit(0.1, 0.1, 0.4, 0.4), _hit(0.38, 0.38, 0.7, 0.7)];
+      expect(create(config([box]), hits).single.outlines, hasLength(2));
+
+      // Only one border around both
+      final color = await _draw(
+        config([box.copyWith(color: _green, border: CensorBorder.solid, borderColor: _red, borderWidth: 16)]),
+        [_hit(0.55, 0.1, 0.75, 0.55), _hit(0.7, 0.45, 0.9, 0.9)],
+      );
+      expect(color(145, 50), _green);
+      expect(color(110, 80), _blue);
+      expect([for (int x = 142; x < 148; x++) color(x, 50)], everyElement(_green));
+    });
+
+    test('never show more than before', () async {
+      final random = math.Random(3);
+      for (int i = 0; i < 40; i++) {
+        final styles = [
+          for (int j = 0; j < 3; j++)
+            CensorStyle(
+              effect: CensorEffect.solid,
+              color: i.isEven ? _red : 0xFF000000 + j,
+              shape: CensorShape.values[(i.isEven ? i : random.nextInt(7)) % 7],
+            ),
+        ];
+        final hits = [
+          for (int j = 0; j < 2 + i % 5; j++)
+            if ((random.nextDouble() * 0.8, random.nextDouble() * 0.8) case (final x, final y))
+              _hit(
+                x,
+                y,
+                x + 0.05 + random.nextDouble() * 0.3,
+                y + 0.05 + random.nextDouble() * 0.3,
+                part: parts[random.nextInt(3)],
+              ),
+        ];
+        final settings = config(styles).copyWith(mergeStyles: i % 4 == 1);
+        final color = await _draw(settings, hits);
+        // Each of them on its own
+        for (final hit in hits) {
+          final path = CensorLayout.create([hit], settings, 200, 100).single.path;
+          for (int y = 0; y < 100; y += 3) {
+            for (int x = 0; x < 200; x += 3) {
+              if (!path.contains(x + 0.5, y + 0.5)) continue;
+              // The outermost pixels are mixed
+              if (![(-2, 0), (2, 0), (0, -2), (0, 2)].every((d) => path.contains(x + 0.5 + d.$1, y + 0.5 + d.$2))) {
+                continue;
+              }
+              expect(color(x, y), isNot(anyOf(_green, _blue)), reason: '$i: $hit at $x, $y');
+            }
+          }
+        }
+
+        // Nothing is drawn on top of a cover which looks the same
+        final areas = create(settings, hits);
+        for (final a in areas) {
+          for (final b in areas) {
+            if (a != b && a.style.looksLike(b.style)) expect(a.overlaps(b), isFalse, reason: '$i');
+          }
+        }
+      }
+    });
+
+    test('do not show more than allowed in reverse', () {
+      const ring = CensorStyle(effect: CensorEffect.none, shape: CensorShape.ellipse);
+      final hits = [_hit(0.1, 0.1, 0.4, 0.4), _hit(0.35, 0.1, 0.7, 0.4)];
+      expect(create(config([ring], reverse: true), hits).single.outlines, hasLength(2));
+      expect(create(config([ring]), hits).single.outlines, hasLength(1));
+    });
+
+    test('are only covered by one of them with different styles', () async {
+      // The opaque one hides more, even though it's larger
+      const mosaic = CensorStyle(shape: CensorShape.rectangle);
+      final order = create(config([mosaic, box]), [
+        _hit(0.3, 0.1, 0.5, 0.4),
+        _hit(0.1, 0.3, 0.8, 0.7, part: CensorPart.breastsCovered),
+      ]);
+      expect([for (final area in order) area.level], [CensorLevel.altered, CensorLevel.opaque]);
+
+      // Colors aren't mixed, and the border of the lower one isn't visible
+      final color = await _draw(
+        config([
+          box.copyWith(opacity: 0.5, border: CensorBorder.solid, borderColor: _green, borderWidth: 16),
+          box.copyWith(opacity: 0.8, color: 0xFFFFFFFF),
+        ]),
+        [_hit(0.55, 0.2, 0.75, 0.8), _hit(0.7, 0.2, 0.9, 0.8, part: CensorPart.breastsCovered)],
+      );
+      expect({for (int x = 142; x < 175; x++) color(x, 50)}, hasLength(1));
+    });
+
+    test('do not switch between pictures of a video', () {
+      final overlaps = CensorOverlaps();
+      final style = config([box]);
+      int count(double gap) => create(
+        style,
+        [_hit(0.1, 0.1, 0.3, 0.3), _hit(0.31 + gap, 0.1, 0.51 + gap, 0.3)],
+        overlaps,
+      ).length;
+
+      expect(count(0.004), 2);
+      expect(count(-0.01), 1);
+      expect(count(0.004), 1);
+      expect(count(0.1), 2);
+      expect(count(0.004), 2);
     });
   });
 

@@ -15,6 +15,7 @@ import 'package:web/web.dart' as web;
 import 'package:lolisnatcher/src/censor/censor_animation.dart';
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
 import 'package:lolisnatcher/src/censor/censor_motion.dart';
 import 'package:lolisnatcher/src/censor/censor_protocol_web.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
@@ -423,6 +424,7 @@ abstract final class _Images {
     const maxChecks = 40, minInterval = 0.1;
     final interval = math.max(minInterval, frames.count * 0.1 / maxChecks);
     final motion = CensorMotion();
+    final overlaps = CensorOverlaps();
     final result = <CensorFrame>[];
     List<CensorHit> hits = const [];
     List<CensorFinding> findings = const [];
@@ -456,6 +458,7 @@ abstract final class _Images {
           WebCensorSurface(copy, canvas, sourceWidth: width, sourceHeight: height),
           config,
           seed: task.seed,
+          overlaps: overlaps,
         ).draw(hits);
       }
       final blob = await copy.convertToBlob(_animated).toDart;
@@ -590,7 +593,7 @@ class _DartFrames implements _Frames {
 }
 
 abstract final class _Videos {
-  static final Map<int, CensorMotion> _motions = {};
+  static final Map<int, (CensorMotion, CensorOverlaps)> _motions = {};
 
   static Future<(List<CensorFinding>, web.ImageBitmap?)> censor(CensorTask task, CensorConfig config) async {
     final picture = task.picture!;
@@ -607,7 +610,7 @@ abstract final class _Videos {
       if (task.type == 'picture') return (findings, null);
 
       if (_motions.length > 8) _motions.clear();
-      final motion = _motions.putIfAbsent(task.video!, CensorMotion.new);
+      final (motion, overlaps) = _motions.putIfAbsent(task.video!, () => (CensorMotion(), CensorOverlaps()));
       final hits = motion.update(CensorHit.resolve(findings, config), config, task.time!, 0);
       final canvas = web.OffscreenCanvas(task.width!, task.height!);
       WebCensorSurface.contextOf(canvas).drawImage(picture, 0, 0, canvas.width, canvas.height);
@@ -615,6 +618,7 @@ abstract final class _Videos {
         WebCensorSurface(canvas, picture, sourceWidth: width, sourceHeight: height),
         config,
         seed: task.seed,
+        overlaps: overlaps,
       ).draw(hits);
       return (findings, canvas.transferToImageBitmap());
     } finally {

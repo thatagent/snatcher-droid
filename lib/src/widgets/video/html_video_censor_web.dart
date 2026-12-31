@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
 import 'package:lolisnatcher/src/censor/censor_protocol_web.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 import 'package:lolisnatcher/src/censor/censor_service_web.dart';
@@ -60,6 +61,7 @@ class HtmlVideoCensor {
   bool _isWaiting = false;
   double _speed = 1;
   bool _isErrorLogged = false;
+  final CensorOverlaps _overlaps = CensorOverlaps();
 
   /// How many seconds have to be checked before it continues.
   double _neededLead = _minLead;
@@ -252,6 +254,7 @@ class HtmlVideoCensor {
       ),
       config,
       seed: _id,
+      overlaps: _overlaps,
     ).draw(hits);
     _show(canvas.transferToImageBitmap(), time);
   }

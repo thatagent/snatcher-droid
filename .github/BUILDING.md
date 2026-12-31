@@ -151,7 +151,7 @@ Different from Android:
 
 The code is in `lib/src/censor`, the models are in `assets/censor`, see its `README.md`.
 
-- `censor_config.dart` has the settings, `censor_detector.dart` prepares images for the models and reads their results, `censor_renderer.dart` draws the styles. They are shared by all platforms and don't depend on Flutter.
+- `censor_config.dart` has the settings, `censor_detector.dart` prepares images for the models and reads their results, `censor_layout.dart` merges overlapping parts, `censor_renderer.dart` draws the styles. They are shared by all platforms and don't depend on Flutter.
 - In browsers, `censor_worker.dart` does all of it outside of the page. Images and animations are encoded again, so `<img>` elements and browser extensions only get the censored ones. Videos have a canvas above them, and a second, invisible `<video>` plays ahead to find out what has to be covered.
 - The apps use [flutter_onnxruntime](https://pub.dev/packages/flutter_onnxruntime). `CensoredImage` wraps the provider of an image and censors every picture before it's shown. `CensoredVideo` takes pictures of the player and shows them slightly later with the covers.
 

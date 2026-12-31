@@ -4,6 +4,8 @@
 /// don't use Flutter, because browser builds also run them in a worker.
 library;
 
+import 'dart:math' as math;
+
 T _byName<T extends Enum>(List<T> values, Object? name, T fallback) {
   for (final value in values) {
     if (value.name == name) return value;
@@ -205,6 +207,37 @@ class CensorStyle {
 
   bool get isVisible => effect != CensorEffect.none || border != CensorBorder.none || texts.isNotEmpty;
 
+  /// Whether two parts can share a cover. Their sizes and texts don't matter.
+  bool looksLike(CensorStyle other) {
+    if (identical(this, other)) return true;
+
+    final hasColor = effect.isOpaque || (effect != CensorEffect.none && tint > 0);
+    final hasOpacity = effect == CensorEffect.solid || effect == CensorEffect.noise || effect == CensorEffect.emoji;
+    return effect == other.effect &&
+        shape == other.shape &&
+        (!effect.hasStrength || strength == other.strength) &&
+        (!hasColor || color == other.color) &&
+        (!hasOpacity || opacity == other.opacity) &&
+        (effect.isOpaque || effect == CensorEffect.none || tint == other.tint) &&
+        (effect != CensorEffect.stripes && effect != CensorEffect.words || accentColor == other.accentColor) &&
+        (effect != CensorEffect.emoji || emoji == other.emoji) &&
+        border == other.border &&
+        (border == CensorBorder.none || borderColor == other.borderColor && borderWidth == other.borderWidth);
+  }
+
+  /// In pixels. [shortSide] is the one of the image.
+  double borderWidthFor(double shortSide) => math.max(1, borderWidth * shortSide / 500);
+
+  /// How far the border is outside of the shape.
+  double borderExtent(double shortSide) =>
+      borderWidthFor(shortSide) *
+      switch (border) {
+        CensorBorder.none => 0,
+        CensorBorder.solid || CensorBorder.dashed => 0.5,
+        CensorBorder.glow => 1.5,
+        CensorBorder.double => 2.5,
+      };
+
   CensorStyle copyWith({
     CensorEffect? effect,
     CensorShape? shape,
@@ -330,6 +363,7 @@ class CensorConfig {
     this.fallback = CensorFallback.blur,
     this.background = defaultBackground,
     this.hideWithoutAllowed = true,
+    this.mergeStyles = false,
     this.parts = const {},
     this.allowed = const {},
   });
@@ -361,6 +395,7 @@ class CensorConfig {
       fallback: _byName(CensorFallback.values, json['fallback'], defaults.fallback),
       background: CensorStyle.fromJson(json['background'], defaultBackground),
       hideWithoutAllowed: flag('hideWithoutAllowed', defaults.hideWithoutAllowed),
+      mergeStyles: flag('mergeStyles', defaults.mergeStyles),
       parts: parts('parts', false),
       allowed: parts('allowed', true),
     );
@@ -406,6 +441,9 @@ class CensorConfig {
   /// Whether [reverse] also covers images without anything that's [allowed].
   final bool hideWithoutAllowed;
 
+  /// Whether overlapping parts are also merged if their styles are different.
+  final bool mergeStyles;
+
   /// Only contain what was changed, use [part] instead.
   final Map<CensorPart, CensorPartConfig> parts;
   final Map<CensorPart, CensorPartConfig> allowed;
@@ -434,6 +472,7 @@ class CensorConfig {
     CensorFallback? fallback,
     CensorStyle? background,
     bool? hideWithoutAllowed,
+    bool? mergeStyles,
     Map<CensorPart, CensorPartConfig>? parts,
     Map<CensorPart, CensorPartConfig>? allowed,
   }) => CensorConfig(
@@ -448,6 +487,7 @@ class CensorConfig {
     fallback: fallback ?? this.fallback,
     background: background ?? this.background,
     hideWithoutAllowed: hideWithoutAllowed ?? this.hideWithoutAllowed,
+    mergeStyles: mergeStyles ?? this.mergeStyles,
     parts: parts ?? this.parts,
     allowed: allowed ?? this.allowed,
   );
@@ -464,6 +504,7 @@ class CensorConfig {
     'fallback': fallback.name,
     'background': background.toJson(),
     'hideWithoutAllowed': hideWithoutAllowed,
+    'mergeStyles': mergeStyles,
     'parts': {for (final entry in parts.entries) entry.key.name: entry.value.toJson()},
     'allowed': {for (final entry in allowed.entries) entry.key.name: entry.value.toJson()},
   };

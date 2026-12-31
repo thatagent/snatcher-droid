@@ -178,6 +178,15 @@ class _CensoringPageState extends State<CensoringPage> {
         for (final part in CensorPart.values)
           if (part.group == group) _buildPart(part),
       ],
+      if (!_config.reverse) ...[
+        CensorHeader(loc.overlapping),
+        SettingsToggle(
+          title: loc.mergeStyles,
+          subtitle: Text(loc.mergeStylesHelp),
+          value: _config.mergeStyles,
+          onChanged: (value) => _set(_config.copyWith(mergeStyles: value)),
+        ),
+      ],
     ];
   }
 

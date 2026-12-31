@@ -3181,6 +3181,17 @@ class Translations$settings$censoring$en {
   /// en: 'All selected parts use this style now'
   String get usedForAll => TranslationOverrides.string(_root.$meta, 'settings.censoring.usedForAll', {}) ?? 'All selected parts use this style now';
 
+  /// en: 'Overlapping parts'
+  String get overlapping => TranslationOverrides.string(_root.$meta, 'settings.censoring.overlapping', {}) ?? 'Overlapping parts';
+
+  /// en: 'Merge different styles'
+  String get mergeStyles => TranslationOverrides.string(_root.$meta, 'settings.censoring.mergeStyles', {}) ?? 'Merge different styles';
+
+  /// en: 'Parts with the same style are always merged. Otherwise each keeps its style, and the one which hides more is shown where they overlap.'
+  String get mergeStylesHelp =>
+      TranslationOverrides.string(_root.$meta, 'settings.censoring.mergeStylesHelp', {}) ??
+      'Parts with the same style are always merged. Otherwise each keeps its style, and the one which hides more is shown where they overlap.';
+
   /// en: 'Reset style'
   String get resetStyle => TranslationOverrides.string(_root.$meta, 'settings.censoring.resetStyle', {}) ?? 'Reset style';
 
@@ -6694,6 +6705,10 @@ extension on Translations {
             TranslationOverrides.string(_root.$meta, 'settings.censoring.useForAll', {}) ?? 'Use for all selected parts',
           'settings.censoring.usedForAll' =>
             TranslationOverrides.string(_root.$meta, 'settings.censoring.usedForAll', {}) ?? 'All selected parts use this style now',
+          'settings.censoring.overlapping' => TranslationOverrides.string(_root.$meta, 'settings.censoring.overlapping', {}) ?? 'Overlapping parts',
+          'settings.censoring.mergeStyles' =>
+            TranslationOverrides.string(_root.$meta, 'settings.censoring.mergeStyles', {}) ?? 'Merge different styles',
+          'settings.censoring.mergeStylesHelp' => TranslationOverrides.string(_root.$meta, 'settings.censoring.mergeStylesHelp', {}) ?? 'Parts with the same style are always merged. Otherwise each keeps its style, and the one which hides more is shown where they overlap.',
           'settings.censoring.resetStyle' => TranslationOverrides.string(_root.$meta, 'settings.censoring.resetStyle', {}) ?? 'Reset style',
           'settings.censoring.resetAll' =>
             TranslationOverrides.string(_root.$meta, 'settings.censoring.resetAll', {}) ?? 'Reset all censoring settings',
@@ -7405,12 +7420,12 @@ extension on Translations {
             TranslationOverrides.string(_root.$meta, 'settings.dirPicker.directoryNotWritable', {}) ?? 'Directory is not writable!',
           'settings.dirPicker.newDirectory' => TranslationOverrides.string(_root.$meta, 'settings.dirPicker.newDirectory', {}) ?? 'New directory',
           'settings.dirPicker.create' => TranslationOverrides.string(_root.$meta, 'settings.dirPicker.create', {}) ?? 'Create',
-          'settings.version' => TranslationOverrides.string(_root.$meta, 'settings.version', {}) ?? 'Version',
-          'comments.title' => TranslationOverrides.string(_root.$meta, 'comments.title', {}) ?? 'Comments',
-          'comments.noComments' => TranslationOverrides.string(_root.$meta, 'comments.noComments', {}) ?? 'No comments',
           _ => null,
         } ??
         switch (path) {
+          'settings.version' => TranslationOverrides.string(_root.$meta, 'settings.version', {}) ?? 'Version',
+          'comments.title' => TranslationOverrides.string(_root.$meta, 'comments.title', {}) ?? 'Comments',
+          'comments.noComments' => TranslationOverrides.string(_root.$meta, 'comments.noComments', {}) ?? 'No comments',
           'comments.noBooruAPIForComments' =>
             TranslationOverrides.string(_root.$meta, 'comments.noBooruAPIForComments', {}) ??
                 'This Booru doesn\'t have comments or there is no API for them',

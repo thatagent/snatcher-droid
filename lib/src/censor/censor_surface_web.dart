@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_path.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 
 /// Draws with a canvas of the browser, also in workers.
@@ -47,17 +48,18 @@ class WebCensorSurface implements CensorSurface {
       '${((color >>> 24) / 255 * opacity).toStringAsFixed(3)})';
 
   void _trace(CensorPath path) {
-    _context
-      ..beginPath()
-      ..moveTo(path.x, path.y);
-    for (final points in path.segments) {
-      if (points.length == 2) {
-        _context.lineTo(points[0], points[1]);
-      } else {
-        _context.bezierCurveTo(points[0], points[1], points[2], points[3], points[4], points[5]);
+    _context.beginPath();
+    for (final CensorPath(:x, :y, :segments) in [path, ...path.others]) {
+      _context.moveTo(x, y);
+      for (final points in segments) {
+        if (points.length == 2) {
+          _context.lineTo(points[0], points[1]);
+        } else {
+          _context.bezierCurveTo(points[0], points[1], points[2], points[3], points[4], points[5]);
+        }
       }
+      _context.closePath();
     }
-    _context.closePath();
   }
 
   CensorRect? _visible(CensorRect area) {
@@ -71,10 +73,18 @@ class WebCensorSurface implements CensorSurface {
   }
 
   @override
-  void begin(CensorPath clip) {
+  void begin(CensorPath? clip, {List<CensorPath> outside = const []}) {
     _context.save();
-    _trace(clip);
-    _context.clip();
+    if (clip != null) {
+      _trace(clip);
+      _context.clip();
+    }
+    for (final path in outside) {
+      _trace(path);
+      _context
+        ..rect(-width, -height, width * 3, height * 3)
+        ..clip('evenodd'.toJS);
+    }
   }
 
   @override

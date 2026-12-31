@@ -9,6 +9,7 @@ import 'package:flutter_avif/flutter_avif.dart';
 
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
 import 'package:lolisnatcher/src/censor/censor_motion.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 import 'package:lolisnatcher/src/censor/censor_service_io.dart';
@@ -191,6 +192,7 @@ class _Censor {
   /// Of the pictures which were already shown.
   late final List<List<CensorHit>?> _hits = List.filled(_count, null);
   final CensorMotion _motion = CensorMotion();
+  final CensorOverlaps _overlaps = CensorOverlaps();
   CensorPreviewPixels? _preview;
   List<CensorHit> _lastHits = const [];
   double _time = 0, _checkedTime = double.negativeInfinity;
@@ -207,7 +209,7 @@ class _Censor {
     try {
       final hits = _hits[index] ??= _count > 1 ? await _findInAnimation(image) : await _find(image);
       _time += duration.inMilliseconds / 1000;
-      result = await service.draw(image, _source.config, hits, seed: _seed);
+      result = await service.draw(image, _source.config, hits, seed: _seed, overlaps: _overlaps);
     } catch (e, s) {
       result = await service.cover(image, _source.config, e, s);
     }

@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 import 'package:lolisnatcher/src/censor/censor_service_io.dart';
 import 'package:lolisnatcher/src/censor/censor_surface_ui.dart';
@@ -319,6 +320,7 @@ class _Output extends ChangeNotifier {
   CensorStyle? cover;
   CensorConfig config = const CensorConfig();
   int seed = 0;
+  final CensorOverlaps overlaps = CensorOverlaps();
 
   bool get hasFrame => _frame != null;
   ui.Image? get image => _frame?.image;
@@ -373,7 +375,7 @@ class _Painter extends CustomPainter {
         Paint()..filterQuality = FilterQuality.low,
       );
     final surface = UiCensorSurface(canvas, image, size: area.size, noiseTile: UiCensorSurface.loadedNoiseTile);
-    final renderer = CensorRenderer(surface, output!.config, seed: output!.seed);
+    final renderer = CensorRenderer(surface, output!.config, seed: output!.seed, overlaps: output!.overlaps);
     if (output!.cover case final cover?) {
       renderer.drawWhole(cover);
     } else if (output!.hits case final hits?) {

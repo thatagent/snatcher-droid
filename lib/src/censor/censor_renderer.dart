@@ -6,16 +6,18 @@ import 'dart:typed_data';
 
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
+import 'package:lolisnatcher/src/censor/censor_path.dart';
 
 /// What the renderer needs from a canvas. There is one for Flutter and one for browsers.
 ///
 /// All values are in pixels of the image. Everything between [begin] and [end]
-/// only appears inside of a path.
+/// only appears inside of a path and outside of others.
 abstract class CensorSurface {
   double get width;
   double get height;
 
-  void begin(CensorPath clip);
+  void begin(CensorPath? clip, {List<CensorPath> outside = const []});
   void end();
 
   /// Shows what was there before anything was drawn.
@@ -51,95 +53,20 @@ abstract final class CensorNoise {
   }();
 }
 
-/// Points of lines and curves. A line has one, a curve has three.
-class CensorPath {
-  CensorPath(this.x, this.y, this.segments);
-
-  /// [box] is the area which has to be covered.
-  factory CensorPath.shape(CensorShape shape, CensorRect box) {
-    final CensorRect(:left, :top, :right, :bottom, :centerX, :centerY, :width, :height) = box;
-    switch (shape) {
-      case CensorShape.rectangle:
-        return CensorPath.polygon([(left, top), (right, top), (right, bottom), (left, bottom)]);
-      case CensorShape.rounded:
-        return CensorPath._rounded(box, math.min(width, height) * 0.2, math.min(width, height) * 0.2);
-      case CensorShape.ellipse || CensorShape.circle:
-        return CensorPath._rounded(box, width / 2, height / 2);
-      case CensorShape.hexagon:
-        return CensorPath.polygon([
-          (left, centerY),
-          (left + width / 4, top),
-          (right - width / 4, top),
-          (right, centerY),
-          (right - width / 4, bottom),
-          (left + width / 4, bottom),
-        ]);
-      case CensorShape.star:
-        return CensorPath.polygon([
-          for (int i = 0; i < 10; i++)
-            if ((i.isEven ? 0.5 : 0.25, i * math.pi / 5 - math.pi / 2) case (final radius, final angle))
-              (centerX + math.cos(angle) * radius * width, centerY + math.sin(angle) * radius * height),
-        ]);
-      case CensorShape.heart:
-        double x(double value) => left + width * value;
-        double y(double value) => top + height * value;
-        return CensorPath(x(0.5), y(0.27), [
-          [x(0.44), y(0.08), x(0.31), y(0), x(0.22), y(0)],
-          [x(0.08), y(0), x(0), y(0.14), x(0), y(0.29)],
-          [x(0), y(0.56), x(0.28), y(0.78), x(0.5), y(1)],
-          [x(0.72), y(0.78), x(1), y(0.56), x(1), y(0.29)],
-          [x(1), y(0.14), x(0.92), y(0), x(0.78), y(0)],
-          [x(0.69), y(0), x(0.56), y(0.08), x(0.5), y(0.27)],
-        ]);
-    }
-  }
-
-  factory CensorPath.polygon(List<(double, double)> points) => CensorPath(points.first.$1, points.first.$2, [
-    for (final (x, y) in points.skip(1)) [x, y],
-  ]);
-
-  factory CensorPath._rounded(CensorRect box, double radiusX, double radiusY) {
-    final CensorRect(:left, :top, :right, :bottom) = box;
-    // Distance of the control points, so that curves look like circles
-    final x = radiusX * 0.4477, y = radiusY * 0.4477;
-    return CensorPath(left + radiusX, top, [
-      [right - radiusX, top],
-      [right - x, top, right, top + y, right, top + radiusY],
-      [right, bottom - radiusY],
-      [right, bottom - y, right - x, bottom, right - radiusX, bottom],
-      [left + radiusX, bottom],
-      [left + x, bottom, left, bottom - y, left, bottom - radiusY],
-      [left, top + radiusY],
-      [left, top + y, left + x, top, left + radiusX, top],
-    ]);
-  }
-
-  final double x;
-  final double y;
-  final List<List<double>> segments;
-}
-
-class _Region {
-  _Region(this.hit, this.style, this.box, this.index);
-
-  final CensorHit hit;
-  final CensorStyle style;
-
-  /// Of the shape, in pixels.
-  final CensorRect box;
-  final int index;
-
-  late final CensorPath path = CensorPath.shape(style.shape, box);
-}
-
 class CensorRenderer {
-  CensorRenderer(this.surface, this.config, {this.seed = 0});
+  CensorRenderer(this.surface, this.config, {this.seed = 0, this.overlaps});
 
   final CensorSurface surface;
   final CensorConfig config;
 
   /// Selects the texts, so that they stay the same for an image.
   final int seed;
+
+  /// The same for all pictures of a video or animation.
+  final CensorOverlaps? overlaps;
+
+  /// Where texts are.
+  final List<CensorRect> _texts = [];
 
   /// Whether [draw] would change anything.
   static bool isNeeded(CensorConfig config, List<CensorHit> hits) =>
@@ -160,40 +87,69 @@ class CensorRenderer {
   void draw(List<CensorHit> hits) {
     if (!isNeeded(config, hits)) return;
 
-    final regions =
-        [
-            for (final hit in hits)
-              // Doesn't change between the pictures of a video, so that the texts stay the same
-              _region(hit, hits.where((other) => other.part == hit.part && other.box.left < hit.box.left).length),
-          ]
-          // Parts of large images are drawn on their own
-          ..removeWhere((region) => !_isVisible(region))
-          ..sort((a, b) => b.box.area.compareTo(a.box.area));
+    final areas = CensorLayout.create(hits, config, surface.width, surface.height, overlaps: overlaps)
+      // Parts of large images are drawn on their own
+      ..removeWhere((area) => !_isVisible(area));
 
     if (config.reverse) {
       drawWhole(config.background);
-      for (final region in regions) {
-        surface.begin(region.path);
+      for (final area in areas) {
+        surface.begin(area.path);
         surface.reveal();
         surface.end();
       }
     }
-    for (final region in regions) {
-      if (region.style.effect == CensorEffect.none) continue;
-      surface.begin(region.path);
-      _drawEffect(region.style, region.box, math.min(region.box.width, region.box.height), region.path);
-      surface.end();
+
+    final visible = <(CensorArea, List<CensorArea>)>[];
+    for (final (index, area) in areas.indexed) {
+      final above = areas.sublist(index + 1);
+      if (CensorLayout.isHidden(area, above)) continue;
+
+      visible.add((area, above));
+      // The other ones hide what's below them
+      final outside = [
+        for (final other in above)
+          if (other.level.index <= CensorLevel.translucent.index && other.overlaps(area))
+            for (final outline in other.outlines) outline.path,
+      ];
+      if (area.level != CensorLevel.ring) {
+        surface.begin(area.path, outside: outside);
+        _drawEffect(area.style, area.box, area.size, area.path);
+        surface.end();
+      }
+      if (area.style.border == CensorBorder.none) continue;
+      for (final outline in area.outlines) {
+        final others = [
+          ...outside,
+          for (final other in area.outlines)
+            if (other != outline) other.path,
+        ];
+        if (others.isNotEmpty) surface.begin(null, outside: others);
+        _drawBorder(area.style, outline);
+        if (others.isNotEmpty) surface.end();
+      }
     }
-    for (final region in regions) {
-      _drawBorder(region);
-    }
-    for (final region in regions) {
-      _drawText(region);
+
+    // First the ones which can't be somewhere else
+    _texts.clear();
+    for (final place in [CensorTextPlace.center, null]) {
+      for (final (area, above) in visible) {
+        final style = area.textStyle;
+        // These words already fill the shape
+        if (style.texts.isEmpty || area.style.effect == CensorEffect.words) continue;
+
+        final text = style.texts[(seed + area.textIndex) % style.texts.length];
+        if (place != null) {
+          if (style.textPlace == place) _drawInside(text, area, above);
+        } else if (style.textPlace != CensorTextPlace.center) {
+          _drawOutside(text, area, areas);
+        }
+      }
     }
   }
 
-  bool _isVisible(_Region region) {
-    final box = region.box;
+  bool _isVisible(CensorArea area) {
+    final box = area.box;
     // The border and the text can be outside of it
     final margin = _shortSide * 0.15;
     return box.right + margin > 0 &&
@@ -209,24 +165,6 @@ class CensorRenderer {
     surface.begin(path);
     _drawEffect(style, box, _shortSide / 2.5, path);
     surface.end();
-  }
-
-  _Region _region(CensorHit hit, int index) {
-    final style = config.part(hit.part).style;
-    final cover = style.shape.cover;
-    final minSize = math.max(4, _shortSide * 0.02).toDouble();
-    double width = math.max(minSize, hit.box.width * surface.width) * cover * style.width;
-    double height = math.max(minSize, hit.box.height * surface.height) * cover * style.height;
-    if (style.shape == CensorShape.circle) {
-      height = width = math.max(width, height / style.height * style.width);
-    }
-    final x = hit.box.centerX * surface.width, y = hit.box.centerY * surface.height;
-    return _Region(
-      hit,
-      style,
-      CensorRect(x - width / 2, y - height / 2, x + width / 2, y + height / 2),
-      index,
-    );
   }
 
   /// [size] is what the effect is relative to.
@@ -317,73 +255,141 @@ class CensorRenderer {
     }
   }
 
-  void _drawBorder(_Region region) {
-    final CensorStyle(:border, :borderColor, :borderWidth, :shape) = region.style;
-    final width = math.max(1, borderWidth * _shortSide / 500).toDouble();
+  void _drawBorder(CensorStyle style, CensorOutline outline) {
+    final CensorStyle(:border, :borderColor) = style;
+    final width = style.borderWidthFor(_shortSide);
     switch (border) {
       case CensorBorder.none:
         break;
       case CensorBorder.solid:
-        surface.stroke(region.path, borderColor, width);
+        surface.stroke(outline.path, borderColor, width);
       case CensorBorder.dashed:
-        surface.stroke(region.path, borderColor, width, dash: width * 3);
+        surface.stroke(outline.path, borderColor, width, dash: width * 3);
       case CensorBorder.glow:
-        surface.stroke(region.path, borderColor, width, glow: width * 2.5);
+        surface.stroke(outline.path, borderColor, width, glow: width * 2.5);
       case CensorBorder.double:
-        surface.stroke(region.path, borderColor, width);
-        final distance = width * 2.2, box = region.box;
-        surface.stroke(
-          CensorPath.shape(
-            shape,
-            CensorRect(box.left - distance, box.top - distance, box.right + distance, box.bottom + distance),
-          ),
-          borderColor,
-          math.max(1, width * 0.6),
-        );
+        surface.stroke(outline.path, borderColor, width);
+        surface.stroke(outline.inflated(width * 2.2), borderColor, math.max(1, width * 0.6));
     }
   }
 
-  void _drawText(_Region region) {
-    final _Region(:style, :box) = region;
-    // These words already fill the shape
-    if (style.texts.isEmpty || style.effect == CensorEffect.words) return;
+  void _drawInside(String text, CensorArea area, List<CensorArea> above) {
+    final style = area.textStyle, main = area.main;
+    final (width, height) = switch (main.shape) {
+      CensorShape.rectangle || CensorShape.rounded => (0.88, 0.7),
+      CensorShape.ellipse || CensorShape.circle || CensorShape.hexagon => (0.8, 0.5),
+      CensorShape.heart => (0.7, 0.4),
+      CensorShape.star => (0.5, 0.35),
+    };
+    final whole = _innerSpace(area) ?? _centerOf(main.box, width, height);
+    final free = _freeSpace(whole, [
+      for (final other in above)
+        if (other.level != CensorLevel.ring)
+          for (final outline in other.outlines) outline.box,
+    ]);
+    final (lines, fitting) = _wrap(text, free.width, free.height);
+    final largest = math.min(_wrap(text, whole.width, whole.height).$2, surface.height * 0.12);
+    // Not if there is only a small gap
+    if (fitting < largest * 0.35) return;
 
-    final text = style.texts[(seed + region.hit.part.index * 7 + region.index) % style.texts.length];
-    if (style.textPlace == CensorTextPlace.center) {
-      final (width, height) = switch (style.shape) {
-        CensorShape.rectangle || CensorShape.rounded => (0.88, 0.7),
-        CensorShape.ellipse || CensorShape.circle || CensorShape.hexagon => (0.8, 0.5),
-        CensorShape.heart => (0.7, 0.4),
-        CensorShape.star => (0.5, 0.35),
-      };
-      final (lines, fitting) = _wrap(text, box.width * width, box.height * height);
-      final size = math.min(fitting, surface.height * 0.12) * style.textScale;
-      if (size < 4) return;
-      for (final (index, line) in lines.indexed) {
-        _drawLine(line, box.centerX, box.centerY + (index - (lines.length - 1) / 2) * size * 1.12, size, style);
-      }
-      return;
+    final size = math.min(fitting, largest) * style.textScale;
+    if (size < 4) return;
+
+    final lineHeight = size * 1.12;
+    for (final (index, line) in lines.indexed) {
+      _drawLine(line, free.centerX, free.centerY + (index - (lines.length - 1) / 2) * lineHeight, size, style);
     }
+    _texts.add(
+      CensorRect(
+        free.left,
+        free.centerY - lines.length * lineHeight / 2,
+        free.right,
+        free.centerY + lines.length * lineHeight / 2,
+      ),
+    );
+  }
 
+  static CensorRect _centerOf(CensorRect box, double width, double height) =>
+      box.part(0.5 - width / 2, 0.5 - height / 2, 0.5 + width / 2, 0.5 + height / 2);
+
+  /// The center of an area which consists of several shapes, if there is enough space.
+  static CensorRect? _innerSpace(CensorArea area) {
+    if (area.outlines.length == 1) return null;
+
+    for (final width in const [0.88, 0.7, 0.55]) {
+      for (final height in const [0.7, 0.45, 0.25]) {
+        final space = _centerOf(area.box, width, height);
+        final isInside = [
+          for (int i = 0; i <= 8; i++)
+            for (final y in [space.top, space.centerY, space.bottom]) (space.left + space.width * i / 8, y),
+        ].every((point) => area.path.contains(point.$1, point.$2));
+        if (isInside) return space;
+      }
+    }
+    return null;
+  }
+
+  /// The largest part of an [area] which isn't covered by one of the [boxes].
+  static CensorRect _freeSpace(CensorRect area, List<CensorRect> boxes) {
+    CensorRect result = area;
+    for (final box in boxes) {
+      if (result.overlap(box) <= 0) continue;
+
+      final CensorRect(:left, :top, :right, :bottom) = result;
+      result = [
+        CensorRect(left, top, math.min(right, box.left), bottom),
+        CensorRect(math.max(left, box.right), top, right, bottom),
+        CensorRect(left, top, right, math.min(bottom, box.top)),
+        CensorRect(left, math.max(top, box.bottom), right, bottom),
+      ].reduce((a, b) => b.area > a.area && b.width > 0 && b.height > 0 ? b : a);
+      if (result.width <= 0 || result.height <= 0) return const CensorRect(0, 0, 0, 0);
+    }
+    return result;
+  }
+
+  /// Above or below the shape, where it isn't on top of something else.
+  void _drawOutside(String text, CensorArea area, List<CensorArea> areas) {
+    final style = area.textStyle, box = area.box;
     final unit = surface.measureText(text, 100) / 100;
     if (unit <= 0) return;
+
     final size = math
         .max(6, (box.width / unit).clamp(_shortSide * 0.035, _shortSide * 0.07) * style.textScale)
         .toDouble();
-    final gap = size * 0.7 + (style.border == CensorBorder.none ? 0 : style.borderWidth * _shortSide / 500 * 2);
+    final gap = size * 0.7 + area.style.borderExtent(_shortSide) * 1.2;
+    final half = math.min(unit * size, surface.width) / 2;
+    final x = box.centerX.clamp(half, surface.width - half);
     final above = box.top - gap, below = box.bottom + gap;
-    double y = style.textPlace == CensorTextPlace.above ? above : below;
-    // On the other side if there is no space
-    if (y < size / 2) y = below;
-    if (y > surface.height - size / 2) y = above;
-    final half = unit * size / 2;
-    _drawLine(
-      text,
-      half * 2 >= surface.width ? surface.width / 2 : box.centerX.clamp(half, surface.width - half),
-      y.clamp(size / 2, math.max(size / 2, surface.height - size / 2)),
-      size,
-      style,
-    );
+
+    final obstacles = [
+      ..._texts,
+      for (final other in areas)
+        if (other != area && other.level != CensorLevel.ring)
+          for (final outline in other.outlines) outline.box,
+    ];
+
+    // Better than on another cover, but not good either
+    final rings = [
+      box,
+      for (final other in areas)
+        if (other != area && other.level == CensorLevel.ring) other.box,
+    ];
+
+    double best = 0, bestOverlap = double.infinity;
+    for (final preferred in style.textPlace == CensorTextPlace.above ? [above, below] : [below, above]) {
+      final y = preferred.clamp(size / 2, math.max(size / 2, surface.height - size / 2)).toDouble();
+      final line = CensorRect(x - half, y - size / 2, x + half, y + size / 2);
+      final overlap = obstacles.fold<double>(0, (sum, other) => sum + line.overlap(other)) / line.area;
+      if (overlap > 0.15) continue;
+
+      // On the other side if there is no space
+      final total = overlap + rings.fold<double>(0, (sum, other) => sum + line.overlap(other)) / line.area;
+      if (total < bestOverlap) (best, bestOverlap) = (y, total);
+    }
+    if (bestOverlap.isInfinite) return;
+
+    _texts.add(CensorRect(x - half, best - size / 2, x + half, best + size / 2));
+    _drawLine(text, x, best, size, style);
   }
 
   void _drawLine(String text, double x, double y, double size, CensorStyle style) => surface.text(

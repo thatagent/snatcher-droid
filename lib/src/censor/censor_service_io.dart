@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_layout.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 import 'package:lolisnatcher/src/censor/censor_surface_ui.dart';
 import 'package:lolisnatcher/src/censor/censor_timeline.dart';
@@ -182,10 +183,16 @@ class CensorService {
   }
 
   /// A copy of the [image] with everything censored, or null if there is nothing to censor.
-  Future<ui.Image?> draw(ui.Image image, CensorConfig config, List<CensorHit> hits, {required int seed}) async {
+  Future<ui.Image?> draw(
+    ui.Image image,
+    CensorConfig config,
+    List<CensorHit> hits, {
+    required int seed,
+    CensorOverlaps? overlaps,
+  }) async {
     if (!CensorRenderer.isNeeded(config, hits)) return null;
 
-    return _draw(image, (surface) => CensorRenderer(surface, config, seed: seed).draw(hits));
+    return _draw(image, (surface) => CensorRenderer(surface, config, seed: seed, overlaps: overlaps).draw(hits));
   }
 
   /// For an [image] which couldn't be checked. Null if it should be shown as it is.

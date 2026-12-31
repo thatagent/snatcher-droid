@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart' show Matrix4;
 
 import 'package:lolisnatcher/src/censor/censor_detector.dart';
+import 'package:lolisnatcher/src/censor/censor_path.dart';
 import 'package:lolisnatcher/src/censor/censor_renderer.dart';
 
 /// Draws with a Flutter canvas.
@@ -59,15 +60,19 @@ class UiCensorSurface implements CensorSurface {
   }
 
   static ui.Path _path(CensorPath path) {
-    final result = ui.Path()..moveTo(path.x, path.y);
-    for (final points in path.segments) {
-      if (points.length == 2) {
-        result.lineTo(points[0], points[1]);
-      } else {
-        result.cubicTo(points[0], points[1], points[2], points[3], points[4], points[5]);
+    final result = ui.Path();
+    for (final CensorPath(:x, :y, :segments) in [path, ...path.others]) {
+      result.moveTo(x, y);
+      for (final points in segments) {
+        if (points.length == 2) {
+          result.lineTo(points[0], points[1]);
+        } else {
+          result.cubicTo(points[0], points[1], points[2], points[3], points[4], points[5]);
+        }
       }
+      result.close();
     }
-    return result..close();
+    return result;
   }
 
   /// The part of [source] which is behind [area].
@@ -82,9 +87,17 @@ class UiCensorSurface implements CensorSurface {
       ui.Rect.fromLTRB(area.left, area.top, area.right, area.bottom).intersect(ui.Rect.fromLTWH(0, 0, width, height));
 
   @override
-  void begin(CensorPath clip) => canvas
-    ..save()
-    ..clipPath(_path(clip));
+  void begin(CensorPath? clip, {List<CensorPath> outside = const []}) {
+    canvas.save();
+    if (clip != null) canvas.clipPath(_path(clip));
+    for (final path in outside) {
+      canvas.clipPath(
+        _path(path)
+          ..fillType = ui.PathFillType.evenOdd
+          ..addRect(ui.Rect.fromLTRB(-width, -height, width * 2, height * 2)),
+      );
+    }
+  }
 
   @override
   void end() => canvas.restore();
