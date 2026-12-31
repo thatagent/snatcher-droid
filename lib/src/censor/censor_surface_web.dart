@@ -18,7 +18,9 @@ class WebCensorSurface implements CensorSurface {
     required this.sourceHeight,
     this.isOverlay = false,
   }) : width = canvas.width.toDouble(),
-       height = canvas.height.toDouble();
+       height = canvas.height.toDouble(),
+       // Without one, the picture of a canvas can't be read, even if nothing has to be drawn
+       _context = contextOf(canvas);
 
   final web.OffscreenCanvas canvas;
   final web.CanvasImageSource source;
@@ -31,7 +33,7 @@ class WebCensorSurface implements CensorSurface {
   @override
   final double height;
 
-  late final web.OffscreenCanvasRenderingContext2D _context = contextOf(canvas);
+  final web.OffscreenCanvasRenderingContext2D _context;
 
   static web.OffscreenCanvasRenderingContext2D contextOf(web.OffscreenCanvas canvas, {bool isRead = false}) =>
       canvas.getContext(

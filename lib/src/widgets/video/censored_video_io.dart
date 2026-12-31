@@ -202,7 +202,7 @@ class _CensoredVideoState extends State<CensoredVideo> with SingleTickerProvider
     try {
       final preview = await CensorService.readPreview(image);
       if (_hits == null || preview.difference(_preview) > 0.6) {
-        final findings = await CensorService.instance.check(image, config, isThumbnail: true, priority: 2);
+        final findings = await CensorService.instance.check(image, config, isThumbnail: true, priority: 3);
         if (generation != _generation) return;
         _hits = CensorHit.resolve(findings, config);
         _preview = preview;

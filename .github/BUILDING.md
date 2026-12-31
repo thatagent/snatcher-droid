@@ -45,9 +45,13 @@ Output locations:
 ### Web
 
 ```bash
+./tool/build_censor_worker.sh
 flutter build web --no-web-resources-cdn
 dart run tool/web_server.dart
 ```
+
+The first command downloads [ONNX Runtime](https://www.npmjs.com/package/onnxruntime-web) and compiles the worker which censors images. It has to be repeated after changes in `lib/src/censor`. Without it everything except censoring works.
+
 
 Then open http://127.0.0.1:8080/. `--no-web-resources-cdn` bundles the renderer instead of loading it from Google's servers.
 
@@ -114,7 +118,7 @@ flutter run -d chrome --web-port 8080 --dart-define=LS_WEB_PROXY=http://localhos
 
 ### iOS
 
-Needs macOS with Xcode 26 and [CocoaPods](https://cocoapods.org), the app runs on iOS 15 and newer:
+Needs macOS with Xcode 26 and [CocoaPods](https://cocoapods.org), the app runs on iOS 16 and newer:
 
 ```bash
 flutter build ios --release --no-codesign
@@ -141,7 +145,17 @@ Different from Android:
 
 #### Testing
 
-`integration_test/run_ios.sh` starts the app in a simulator with a local site and checks the grid, the viewer, videos, snatching, backups and all settings pages. Screenshots are saved to `build/ios_test`. The workflow runs it, too.
+`integration_test/run_ios.sh` starts the app in a simulator with a local site and checks the grid, the viewer, videos, censoring, snatching, backups and all settings pages. Screenshots are saved to `build/ios_test`. The workflow runs it, too.
+
+## Censoring
+
+The code is in `lib/src/censor`, the models are in `assets/censor`, see its `README.md`.
+
+- `censor_config.dart` has the settings, `censor_detector.dart` prepares images for the models and reads their results, `censor_renderer.dart` draws the styles. They are shared by all platforms and don't depend on Flutter.
+- In browsers, `censor_worker.dart` does all of it outside of the page. Images and animations are encoded again, so `<img>` elements and browser extensions only get the censored ones. Videos have a canvas above them, and a second, invisible `<video>` plays ahead to find out what has to be covered.
+- The apps use [flutter_onnxruntime](https://pub.dev/packages/flutter_onnxruntime). `CensoredImage` wraps the provider of an image and censors every picture before it's shown. `CensoredVideo` takes pictures of the player and shows them slightly later with the covers.
+
+What couldn't be checked is never shown, unless this is allowed in the settings.
 
 ## Running in Debug Mode
 

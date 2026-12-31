@@ -14,6 +14,7 @@ import 'package:lolisnatcher/src/censor/censor_service_web.dart';
 import 'package:lolisnatcher/src/censor/censor_surface_web.dart';
 import 'package:lolisnatcher/src/censor/censor_timeline.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+import 'package:lolisnatcher/src/utils/logger.dart';
 
 /// Censors a `<video>` with a canvas above it.
 ///
@@ -58,6 +59,7 @@ class HtmlVideoCensor {
   /// The video has to wait until the next pictures are checked.
   bool _isWaiting = false;
   double _speed = 1;
+  bool _isErrorLogged = false;
 
   /// How many seconds have to be checked before it continues.
   double _neededLead = _minLead;
@@ -204,7 +206,15 @@ class HtmlVideoCensor {
       final scout = _scout ??= _Scout(_video, _checkPicture, _timeline.coveredUntil);
       if (scout.isFailed) _checkFrame(time);
       _updateWaiting(time, scout);
-      _drawOverlay(time);
+      try {
+        _drawOverlay(time);
+      } catch (e, s) {
+        // The last covers would be at the wrong place
+        _shownTime = -1;
+        _setReady(isReady: false);
+        if (!_isErrorLogged) Logger.Inst().log(e, 'HtmlVideoCensor', '_drawOverlay', LogTypes.exception, s: s);
+        _isErrorLogged = true;
+      }
     }
     if (!_video.paused || !_isReady) _requestFrame();
   }

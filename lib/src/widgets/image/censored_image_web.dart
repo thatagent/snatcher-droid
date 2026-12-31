@@ -48,7 +48,7 @@ class CensoredImage extends ImageProvider<CensoredImage> {
       MultiFrameImageStreamCompleter(codec: _load(decode), scale: 1, debugLabel: url);
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
-    final job = CensorService.instance.censorImage(url, isThumbnail: true);
+    final job = CensorService.instance.censorImage(url, isThumbnail: true, isInGrid: true);
     try {
       final result = await job.result;
       if (result.status == CensorAnswerStatus.missing ||

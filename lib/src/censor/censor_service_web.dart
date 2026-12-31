@@ -67,8 +67,14 @@ class CensorService {
     }
   }
 
-  /// Images which are opened go first, then the thumbnails which were requested last.
-  CensorJob censorImage(String url, {required bool isThumbnail, bool isStill = false}) {
+  /// Images which are opened go first, their previews even before them. Then
+  /// the thumbnails which were requested last.
+  CensorJob censorImage(
+    String url, {
+    required bool isThumbnail,
+    required bool isInGrid,
+    bool isStill = false,
+  }) {
     final config = CensorService.config;
     final variant = '${isThumbnail ? 't' : 'f'}${isStill ? 's' : ''}|$url';
     final models = [for (final model in CensorModel.neededFor(config)) model.index].join();
@@ -85,7 +91,7 @@ class CensorService {
         CensorTask(
           id: ++_lastId,
           type: 'image',
-          priority: isThumbnail ? 0 : 1,
+          priority: isInGrid ? 0 : (isThumbnail ? 2 : 1),
           config: _configJson,
           seed: CensorRenderer.seedFor(url),
           useGpu: !_isPhone,
@@ -124,7 +130,7 @@ class CensorService {
       CensorTask(
         id: ++_lastId,
         type: size == null ? 'picture' : 'video',
-        priority: isUrgent ? 2 : 0,
+        priority: isUrgent ? 3 : 0,
         config: _configJson,
         seed: video,
         useGpu: !_isPhone,
@@ -250,7 +256,7 @@ class _Worker {
   /// Images are downloaded while others are checked. Pictures of videos never wait for them.
   bool canStart(CensorJob job) => job._picture != null
       ? jobs.values.where((job) => job._picture != null).length < 2
-      : jobs.values.where((job) => job._picture == null).length < 3;
+      : jobs.values.where((job) => job._picture == null).length < (job._task!.priority > 1 ? 6 : 3);
 
   void start(CensorJob job) {
     jobs[job._task!.id] = job;

@@ -125,6 +125,7 @@ class _HtmlImageState extends State<HtmlImage> {
     final job = _censorJob = CensorService.instance.censorImage(
       widget.src,
       isThumbnail: widget.isThumbnail,
+      isInGrid: widget.isInGrid,
       isStill: widget.isStill,
     );
     unawaited(job.result.then((result) => _onCensored(job, result)));

@@ -18,7 +18,7 @@ import 'package:lolisnatcher/src/widgets/image/custom_network_image.dart';
 /// Censors the images of another provider before they are shown.
 @immutable
 class CensoredImage extends ImageProvider<CensoredImageKey> {
-  CensoredImage._(this.provider, this.url, {this.isThumbnail = false, this.slice})
+  CensoredImage._(this.provider, this.url, {this.isThumbnail = false, this.isInGrid = false, this.slice})
     : config = CensorService.config,
       revision = CensorService.instance.revision;
 
@@ -28,7 +28,9 @@ class CensoredImage extends ImageProvider<CensoredImageKey> {
     required String url,
     required bool isThumbnail,
     required bool isInGrid,
-  }) => isEnabled(isInGrid: isInGrid) ? CensoredImage._(provider, url, isThumbnail: isThumbnail) : provider;
+  }) => isEnabled(isInGrid: isInGrid)
+      ? CensoredImage._(provider, url, isThumbnail: isThumbnail, isInGrid: isInGrid)
+      : provider;
 
   static ImageProvider unwrap(ImageProvider provider) => provider is CensoredImage ? provider.provider : provider;
 
@@ -90,6 +92,7 @@ class CensoredImage extends ImageProvider<CensoredImageKey> {
   /// Of the [config]. The image has to be loaded again when it changes.
   final int revision;
   final bool isThumbnail;
+  final bool isInGrid;
   final CensoredSlice? slice;
 
   @override
@@ -192,7 +195,8 @@ class _Censor {
   List<CensorHit> _lastHits = const [];
   double _time = 0, _checkedTime = double.negativeInfinity;
 
-  int get _priority => _source.isThumbnail ? 0 : 1;
+  /// Previews of opened images are checked before the images.
+  int get _priority => _source.isInGrid ? 0 : (_source.isThumbnail ? 2 : 1);
 
   /// Returns another image if something has to be censored.
   Future<ui.Image> apply(ui.Image image, Duration duration) async {

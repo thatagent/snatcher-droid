@@ -35,6 +35,7 @@
 - **Batch download** - Download multiple images/videos at once with customizable settings
 - **Sync** - Sync favourites and settings across multiple devices
 - **Tag management** - Favourites, filters, blacklists, and tag history
+- **Automatic censoring** - Recognizes body parts in images, animations and videos on your device, each with its own style: mosaic, blur, black boxes, texts, stickers, rings and more. Or the other way around: only shows the parts you allow
 - **Privacy-First** - No data collection, all data stored locally
 - **Material 3** - Modern theming with dynamic colors and dark mode
 
