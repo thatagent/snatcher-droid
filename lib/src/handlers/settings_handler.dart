@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import 'package:lolisnatcher/gen/strings.g.dart';
 import 'package:lolisnatcher/src/boorus/booru_type.dart';
+import 'package:lolisnatcher/src/censor/censor_config.dart';
 import 'package:lolisnatcher/src/data/booru.dart';
 import 'package:lolisnatcher/src/data/constants.dart';
 import 'package:lolisnatcher/src/data/settings/app_alias.dart';
@@ -226,6 +227,8 @@ class SettingsHandler {
   final RxBool isAmoled = false.obs;
 
   final Rx<String> fontFamily = 'System'.obs;
+
+  final Rx<CensorConfig> censoring = const CensorConfig().obs;
 
   final Rxn<AppLocale> locale = Rxn<AppLocale>(null);
   ////////////////////////////////////////////////////
@@ -800,6 +803,10 @@ class SettingsHandler {
       'type': 'color',
       'default': Colors.pink[600],
     },
+    'censoring': {
+      'type': 'censoring',
+      'default': const CensorConfig(),
+    },
   };
 
   dynamic validateValue(String name, dynamic value, {bool toJSON = false}) {
@@ -923,6 +930,13 @@ class SettingsHandler {
             } else {
               return settingParams['default'];
             }
+          }
+
+        case 'censoring':
+          if (toJSON) {
+            return (value as CensorConfig).toJson();
+          } else {
+            return value is CensorConfig ? value : CensorConfig.fromJson(value);
           }
 
         case 'duration':
@@ -1253,6 +1267,8 @@ class SettingsHandler {
         return customAccentColor;
       case 'locale':
         return locale;
+      case 'censoring':
+        return censoring;
       default:
         return null;
     }
@@ -1570,6 +1586,9 @@ class SettingsHandler {
         break;
       case 'locale':
         locale.value = validatedValue;
+        break;
+      case 'censoring':
+        censoring.value = validatedValue;
         break;
       default:
         break;

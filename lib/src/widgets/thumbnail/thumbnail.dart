@@ -319,7 +319,13 @@ class _ThumbnailState extends State<_ThumbnailImage> {
         (!widget.isStandalone && widget.item.fileURL == widget.item.sampleURL);
     thumbURL = isThumbQuality == true ? widget.item.thumbnailURL : widget.item.sampleURL;
     thumbFolder = (isThumbQuality == true || thumbURL == widget.item.thumbnailURL) ? 'thumbnails' : 'samples';
-    useExtra.value = isThumbQuality == false && !widget.item.isHidden && !settingsHandler.shitDevice;
+    useExtra.value =
+        isThumbQuality == false &&
+        !widget.item.isHidden &&
+        !settingsHandler.shitDevice &&
+        // Checking both images takes longer than loading the larger one
+        !(settingsHandler.censoring.value.enabled &&
+            (settingsHandler.censoring.value.thumbnails || !widget.isStandalone));
 
     // delay loading a little to improve performance when scrolling fast, ignore delay if it's a standalone widget (i.e. not in a list)
     debounceLoading = Timer(
@@ -332,8 +338,13 @@ class _ThumbnailState extends State<_ThumbnailImage> {
     return;
   }
 
-  /// Elements always play animations.
-  bool get useElements => kIsWeb && (settingsHandler.gifsAsThumbnails || !thumbURL.toLowerCase().contains('.gif'));
+  /// Elements always play animations, except for censored images.
+  bool get useElements =>
+      kIsWeb &&
+      (settingsHandler.gifsAsThumbnails ||
+          !thumbURL.toLowerCase().contains('.gif') ||
+          (settingsHandler.censoring.value.enabled &&
+              (settingsHandler.censoring.value.thumbnails || !widget.isStandalone)));
 
   Future<void> createElements({required int loadGeneration}) async {
     final headers = await Tools.getFileCustomHeaders(
@@ -675,6 +686,9 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                           blur: blur,
                           backgroundColor: backgroundColor,
                           waitForDecoding: true,
+                          isThumbnail: true,
+                          isInGrid: widget.isStandalone,
+                          isStill: !settingsHandler.gifsAsThumbnails,
                           onLoad: (_) {
                             if (_isCurrentLoad(extraElement.generation)) isLoadedExtra.value = true;
                           },
@@ -688,6 +702,9 @@ class _ThumbnailState extends State<_ThumbnailImage> {
                           elevation: 1,
                           backgroundColor: backgroundColor,
                           waitForDecoding: true,
+                          isThumbnail: true,
+                          isInGrid: widget.isStandalone,
+                          isStill: !settingsHandler.gifsAsThumbnails,
                           onLoad: (_) {
                             if (!_isCurrentLoad(mainElement.generation)) return;
 

@@ -146,3 +146,7 @@ flutter:
     - assets/images/app_icon.png
     - assets/images/drawer_icon.png
     - assets/images/loading.gif
+    - assets/censor/photos.onnx
+    - assets/censor/bodies.onnx
+    - assets/censor/details.onnx
+    - assets/censor/faces.onnx

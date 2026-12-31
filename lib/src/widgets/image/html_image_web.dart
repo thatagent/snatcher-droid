@@ -5,6 +5,10 @@ import 'package:flutter/widgets.dart';
 
 import 'package:web/web.dart' as web;
 
+import 'package:lolisnatcher/src/censor/censor_config.dart';
+import 'package:lolisnatcher/src/censor/censor_protocol_web.dart';
+import 'package:lolisnatcher/src/censor/censor_service_web.dart';
+import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/widgets/image/html_layer_web.dart';
 
 /// Shows an image with an `<img>` element.
@@ -21,6 +25,9 @@ class HtmlImage extends StatefulWidget {
     this.backgroundColor = const Color(0xFF000000),
     this.waitForDecoding = false,
     this.showWhileLoading = false,
+    this.isThumbnail = false,
+    this.isInGrid = false,
+    this.isStill = false,
     this.onLoad,
     this.onError,
     super.key,
@@ -47,6 +54,15 @@ class HtmlImage extends StatefulWidget {
   /// Shows the part which is already loaded, but only above other elements like the thumbnail.
   final bool showWhileLoading;
 
+  /// Small images are censored faster.
+  final bool isThumbnail;
+
+  /// Whether `CensorConfig.thumbnails` decides if the image is censored.
+  final bool isInGrid;
+
+  /// Shows only the first picture of animations. Only works for censored images.
+  final bool isStill;
+
   /// Called once. Extensions can load something else into the element later.
   final void Function(Size size)? onLoad;
 
@@ -63,6 +79,12 @@ class _HtmlImageState extends State<HtmlImage> {
   Size? _size;
   bool _isDone = false;
 
+  CensorJob? _censorJob;
+  late final StreamSubscription<CensorConfig> _censorListener;
+
+  /// CSS filter for images which can't be checked.
+  String _coverFilter = '';
+
   late final JSFunction _loadListener = ((web.Event _) => unawaited(_onLoad())).toJS;
   late final JSFunction _errorListener = _onError.toJS;
 
@@ -78,14 +100,58 @@ class _HtmlImageState extends State<HtmlImage> {
       ..referrerPolicy = 'same-origin'
       ..addEventListener('load', _loadListener)
       ..addEventListener('error', _errorListener);
+    _censorListener = SettingsHandler.instance.censoring.listen((_) => _onCensoringChanged());
     _updateStyle();
-    _element.src = widget.src;
+    _load();
   }
 
   void _updateStyle() {
     _element.style
       ..objectFit = widget.fit == BoxFit.cover ? 'cover' : 'contain'
-      ..filter = widget.blur > 0 ? 'blur(${widget.blur}px)' : '';
+      ..filter = [if (widget.blur > 0) 'blur(${widget.blur}px)', if (_coverFilter.isNotEmpty) _coverFilter].join(' ');
+  }
+
+  void _load() {
+    _censorJob?.cancel();
+    _censorJob = null;
+    _coverFilter = '';
+    final config = CensorService.config;
+    if (!config.enabled || (widget.isInGrid && !config.thumbnails)) {
+      _updateStyle();
+      _element.src = widget.src;
+      return;
+    }
+
+    final job = _censorJob = CensorService.instance.censorImage(
+      widget.src,
+      isThumbnail: widget.isThumbnail,
+      isStill: widget.isStill,
+    );
+    unawaited(job.result.then((result) => _onCensored(job, result)));
+  }
+
+  void _onCensored(CensorJob job, CensorResult result) {
+    if (!mounted || job != _censorJob) return;
+
+    if (result.status == CensorAnswerStatus.missing) return _onError(null);
+    if (result.status == CensorAnswerStatus.failed) {
+      _coverFilter = switch (CensorService.config.fallback) {
+        CensorFallback.blur => 'blur(40px)',
+        CensorFallback.hide => 'brightness(0)',
+        CensorFallback.show => '',
+      };
+    }
+    _updateStyle();
+    _element.src = result.file?.url ?? widget.src;
+  }
+
+  void _onCensoringChanged() {
+    if (!mounted) return;
+
+    // Closes the hole, what's visible now could be something that shouldn't
+    setState(() => _size = null);
+    _element.removeAttribute('src');
+    _load();
   }
 
   /// Also called when an extension replaces the image.
@@ -97,7 +163,8 @@ class _HtmlImageState extends State<HtmlImage> {
         // Replaced or removed in the meantime
       }
     }
-    if (!mounted) return;
+    // Without a source after the settings changed
+    if (!mounted || _element.naturalWidth == 0) return;
 
     final size = Size(_element.naturalWidth.toDouble(), _element.naturalHeight.toDouble());
     if (_size != size) setState(() => _size = size);
@@ -107,7 +174,7 @@ class _HtmlImageState extends State<HtmlImage> {
     widget.onLoad?.call(size);
   }
 
-  void _onError(web.Event _) {
+  void _onError(web.Event? _) {
     if (_isDone || !mounted) return;
 
     _isDone = true;
@@ -120,12 +187,14 @@ class _HtmlImageState extends State<HtmlImage> {
     if (oldWidget.fit != widget.fit || oldWidget.blur != widget.blur) _updateStyle();
     if (oldWidget.src != widget.src) {
       _isDone = false;
-      _element.src = widget.src;
+      _load();
     }
   }
 
   @override
   void dispose() {
+    unawaited(_censorListener.cancel());
+    _censorJob?.cancel();
     _element
       ..removeEventListener('load', _loadListener)
       ..removeEventListener('error', _errorListener);

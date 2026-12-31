@@ -10,6 +10,9 @@ class HtmlImage extends StatelessWidget {
     this.backgroundColor = const Color(0xFF000000),
     this.waitForDecoding = false,
     this.showWhileLoading = false,
+    this.isThumbnail = false,
+    this.isInGrid = false,
+    this.isStill = false,
     this.onLoad,
     this.onError,
     super.key,
@@ -22,6 +25,9 @@ class HtmlImage extends StatelessWidget {
   final Color backgroundColor;
   final bool waitForDecoding;
   final bool showWhileLoading;
+  final bool isThumbnail;
+  final bool isInGrid;
+  final bool isStill;
   final void Function(Size size)? onLoad;
   final void Function()? onError;
 
