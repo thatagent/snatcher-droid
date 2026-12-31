@@ -155,7 +155,7 @@ The code is in `lib/src/censor`, the models are in `assets/censor`, see its `REA
 - In browsers, `censor_worker.dart` does all of it outside of the page. Images and animations are encoded again, so `<img>` elements and browser extensions only get the censored ones. Videos have a canvas above them, and a second, invisible `<video>` plays ahead to find out what has to be covered.
 - The apps use [flutter_onnxruntime](https://pub.dev/packages/flutter_onnxruntime). `CensoredImage` wraps the provider of an image and censors every picture before it's shown. `CensoredVideo` takes pictures of the player and shows them slightly later with the covers.
 
-What couldn't be checked is never shown, unless this is allowed in the settings.
+What couldn't be checked is blurred or hidden, unless the settings allow to show it.
 
 ## Running in Debug Mode
 
